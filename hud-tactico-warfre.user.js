@@ -1,18 +1,18 @@
 // ==UserScript==
-// @name         Alertas HUD — Warfre!
+// @name         HUD Táctico — Warfre!
 // @namespace    https://www.youtube.com/@warfrecraft
 // @homepageURL  https://www.youtube.com/@warfrecraft
 // @supportURL   https://www.youtube.com/@warfrecraft
-// @version      5.2
-// @description  Barra de estadísticas táctica para Gota.io adaptable a formato horizontal o cuadro, con efectos personalizables en F6 (virus, split, fusión y 100% celdas), alertas progresivas y datos extra sin afectar el rendimiento. Atajos: F6 y F7.
+// @version      5.0
+// @description  HUD táctico horizontal y vertical para Gota.io con alertas progresivas de ping, FPS y capacidad de células, efectos visuales de virus/split/fusión, estadísticas de sesión y menú F6 acelerado por GPU sin impacto en FPS.
 // @author       Warfre!
 // @copyright    2026, Warfre! (México) - Todos los derechos reservados
 // @match        *://*.gota.io/*
 // @icon         https://gota.io/favicon.ico
 // @license      All Rights Reserved
 // @grant        none
-// @run-at       document-idle
-// @noframes
+// @downloadURL  https://raw.githubusercontent.com/bgswarfredone/warfre-scriptsforgota.io/main/hud-tactico-warfre.user.js
+// @updateURL    https://raw.githubusercontent.com/bgswarfredone/warfre-scriptsforgota.io/main/hud-tactico-warfre.user.js
 // ==/UserScript==
 
 /**
