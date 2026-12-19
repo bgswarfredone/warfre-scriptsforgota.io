@@ -2455,7 +2455,7 @@
                         <span><kbd class="wf-kbd">Home</kbd> Pausar</span>
                         <span><kbd class="wf-kbd">F2</kbd> Ventana</span>
                         <span><kbd class="wf-kbd">End</kbd> Punto</span>
-                        <span><kbd class="wf-kbd">F9</kbd> Menú</span>
+                        <span><kbd class="wf-kbd">F3</kbd> Menú</span>
                     </div>
                 </div>
 
