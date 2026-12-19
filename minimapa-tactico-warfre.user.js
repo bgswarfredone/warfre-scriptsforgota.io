@@ -3,8 +3,8 @@
 // @namespace    https://www.youtube.com/@warfrecraft
 // @homepageURL  https://www.youtube.com/@warfrecraft
 // @supportURL   https://www.youtube.com/@warfrecraft
-// @version      1.0
-// @description  Consola modular con 6 aspectos visuales intercambiables en 1 clic (F8), personalización completa y efectos tácticos WebGL2 + GPU para el minimapa de Gota.io, optimizado para cero impacto en FPS.
+// @version      1.3
+// @description  Indicador táctico WebGL2 + overlays GPU precisos (RGB, halo, mira giratoria, marco, estela) para Gota.io con menú negro y blanco y ayudas claras, cero impacto en FPS. Hecho por Warfre!
 // @author       Warfre!
 // @copyright    2026, Warfre! (México) - Todos los derechos reservados
 // @match        *://*.gota.io/*
@@ -19,24 +19,23 @@
 
 /**
  * ============================================================================
- *  MINIMAPA PARPADEO — WARFRE! (v1.0 — Consola Modular + 6 Aspectos Cero-Lag)
+ *  MINIMAPA TÁCTICO — HECHO POR WARFRE! (v1.3 — Descripciones claras en UI)
  *  Derechos de Autor (c) 2026 Warfre! — Todos los derechos reservados.
  *  Autor: Warfre! | País: México
  *  Canal Oficial de YouTube: https://www.youtube.com/@warfrecraft
  * ----------------------------------------------------------------------------
  *  - Motor WebGL2 directo intacto (1 bufferSubData de 96 B + restore, 0 allocs).
- *  - Overlays GPU (transform + opacity, sin backdrop-filter ni blur):
- *    anillo, radar x2, mira, rombo, cruz, halo, flecha, vector, marco, borde,
- *    ejes X/Y, cuadrícula 4x4, escaneo radar, sector A1-D4, coords %, estela,
- *    pulso y contador party.
- *  - Consola modular en F9 con 6 aspectos visuales (Chasis, Tinta, Plano,
- *    Terminal, Papel, Arcade), botón rápido y rotación configurable (F8).
+ *  - Overlays GPU ligeros (transform + opacity, sin backdrop-filter ni blur):
+ *    anillo único, halo, mira + giro, rombo, cruz, marco, borde completo,
+ *    pulso de marco, ejes X/Y ajustados, sector A1-D4, coords %, estela,
+ *    aliados y contador party.
+ *  - Conserva clave de guardado v12 para no perder ajustes previos.
  *  - Atajos (se ignoran al escribir en el chat):
+ *      • Home → Activar / pausar todo
  *      • F2   → Enfoque (Enfocada / Sin foco / Siempre)
  *      • End  → Objetivo (Auto cámara / Todos / Punto 1, 2...)
- *      • Home → Activar / pausar todo
- *      • F8   → Cambiar aspecto visual (según rotación configurada)
- *      • F9   → Abrir / cerrar consola arrastrable
+ *      • F9   → Abrir / cerrar menú
+ *      • Esc  → Cerrar menú
  * ============================================================================
  */
 
@@ -48,7 +47,9 @@
 
     const AUTOR_OFICIAL = 'Warfre!';
     const URL_CANAL = 'https://www.youtube.com/@warfrecraft';
-    const CLAVE_GUARDADO = 'warfre_map_blink_v10';
+    const CLAVE_GUARDADO = 'warfre_map_blink_v12';
+    const CLAVE_V11 = 'warfre_map_blink_v11';
+    const CLAVE_V10 = 'warfre_map_blink_v10';
     const CLAVE_V9 = 'warfre_map_blink_v9';
     const CLAVE_V8 = 'warfre_map_blink_v8';
 
@@ -67,22 +68,6 @@
     const ALLY_MAX = 12;
     const SECTOR_COLS = ['A', 'B', 'C', 'D'];
     const HEX_RE = /^#[0-9a-f]{6}$/i;
-
-    const ASPECTOS = Object.freeze([
-        { id: 'chasis', label: 'Chasis', mood: 'Ámbar mate', bg: '#161614', card: '#1d1c19', accent: '#f59e0b', swDefault: 'led', preset: 'tactico' },
-        { id: 'tinta', label: 'Tinta', mood: 'B/N + rojo', bg: '#0c0c0d', card: '#141416', accent: '#ef4444', swDefault: 'bloque', preset: 'minimo' },
-        { id: 'plano', label: 'Plano', mood: 'Blueprint', bg: '#0b1d36', card: '#11294a', accent: '#38bdf8', swDefault: 'led', preset: 'radar' },
-        { id: 'fosforo', label: 'Terminal', mood: 'CRT lima', bg: '#09110b', card: '#0e1911', accent: '#a3e635', swDefault: 'bloque', preset: 'sigilo' },
-        { id: 'cobalto', label: 'Papel', mood: 'Modo claro', bg: '#f1f0ec', card: '#fafaf8', accent: '#2563eb', swDefault: 'slider', preset: 'tactico' },
-        { id: 'carmesi', label: 'Arcade', mood: 'Synth', bg: '#151026', card: '#1e1635', accent: '#e879f9', swDefault: 'slider', preset: 'neon' }
-    ]);
-
-    const ASPECTOS_BY_ID = Object.create(null);
-    const ASPECTOS_IDS = [];
-    for (let i = 0; i < ASPECTOS.length; i++) {
-        ASPECTOS_BY_ID[ASPECTOS[i].id] = ASPECTOS[i];
-        ASPECTOS_IDS.push(ASPECTOS[i].id);
-    }
 
     const MODOS_FOCO = Object.freeze([
         { id: 'enfocada', label: 'Enfocada' },
@@ -103,7 +88,7 @@
         { id: 'original', label: 'Original' },
         { id: 'foco', label: 'Enfoque' },
         { id: 'fijo', label: 'Fijo' },
-        { id: 'arcoiris', label: 'Arcoíris' }
+        { id: 'arcoiris', label: 'RGB' }
     ]);
 
     const ESTILOS_ESTELA = Object.freeze([
@@ -112,11 +97,38 @@
         { id: 'rombos', label: 'Rombos' }
     ]);
 
+    const HINT_FOCO = Object.freeze({
+        enfocada: 'Solo se activa cuando esta pestaña o ventana está en uso.',
+        desenfocada: 'Solo se activa cuando estás en otra pestaña (útil en multibox).',
+        siempre: 'Parpadea todo el tiempo, tenga foco esta ventana o no.'
+    });
+
+    const HINT_PUNTO = Object.freeze({
+        auto: 'Enfoca según tu cámara automáticamente (ideal en party o multibox).',
+        todos: 'Aplica los efectos a todos los puntos visibles en el minimapa.',
+        indice: 'Fija el efecto en un solo punto por número (#1, #2…) sin seguir la cámara.'
+    });
+
+    const HINT_ESTILO = Object.freeze({
+        pulso: 'Sube y baja de forma suave y continua.',
+        latido: 'Doble golpe seguido, como un latido.',
+        flash: 'Enciende y apaga rápido y marcado.',
+        respira: 'Cambio lento y suave, menos llamativo.',
+        dobleFlash: 'Dos destellos rápidos seguidos de una pausa.',
+        onda: 'Golpe fuerte que se desvanece poco a poco.'
+    });
+
+    const HINT_TINTE = Object.freeze({
+        original: 'Conserva el color que el juego asigna a tu punto.',
+        foco: 'Cambia de color según si esta ventana está enfocada o en segundo plano.',
+        fijo: 'Usa un solo color elegido para tu punto y capas.',
+        arcoiris: 'Ciclo RGB continuo en tu punto y capas activas.'
+    });
+
     const LARGOS_ESTELA = [3, 5, 8];
-    const PRESET_ORDER = ['tactico', 'radar', 'neon', 'sigilo', 'minimo'];
     const PRESET_LABELS = Object.freeze({
         tactico: 'Táctico',
-        radar: 'Radar',
+        rgb: 'RGB',
         neon: 'Neón',
         sigilo: 'Sigilo',
         minimo: 'Mínimo',
@@ -125,51 +137,51 @@
 
     const PRESETS = Object.freeze({
         tactico: {
-            estilo: 'latido', velocidad: 1, opacidadMin: 0.25, escala: true, escalaAmp: 0.42,
-            destello: true, temblor: false, alertaBorde: true, tinte: 'foco',
-            anillo: false, radar: false, mira: true, miraGiro: true, rombo: false, cruz: true,
-            halo: false, flecha: true, vector: true,
-            marco: true, bordeCompleto: false, ejes: true, cuadricula: true, escaneo: false,
+            estilo: 'latido', velocidad: 1.0, velocidadRgb: 1.0, opacidadMin: 0.25,
+            escala: true, escalaAmp: 0.42, destello: true, temblor: false, alertaBorde: true,
+            tinte: 'foco',
+            anillo: true, halo: false, mira: true, miraGiro: true, rombo: false, cruz: true,
+            marco: true, bordeCompleto: false, pulsoMarco: false, ejes: true,
             sector: true, coordenadas: false,
             estela: true, estelaLargo: 5, estelaEstilo: 'puntos',
             companeros: true, pulsoParty: false, contadorParty: true
         },
-        radar: {
-            estilo: 'pulso', velocidad: 1, opacidadMin: 0.14, escala: true, escalaAmp: 0.36,
-            destello: false, temblor: false, alertaBorde: true, tinte: 'arcoiris',
-            anillo: true, radar: true, mira: false, miraGiro: true, rombo: false, cruz: false,
-            halo: true, flecha: false, vector: false,
-            marco: true, bordeCompleto: true, ejes: false, cuadricula: true, escaneo: true,
+        rgb: {
+            estilo: 'pulso', velocidad: 1.0, velocidadRgb: 1.3, opacidadMin: 0.18,
+            escala: true, escalaAmp: 0.38, destello: true, temblor: false, alertaBorde: true,
+            tinte: 'arcoiris',
+            anillo: true, halo: true, mira: true, miraGiro: true, rombo: false, cruz: false,
+            marco: true, bordeCompleto: true, pulsoMarco: false, ejes: false,
             sector: true, coordenadas: true,
             estela: true, estelaLargo: 5, estelaEstilo: 'aros',
             companeros: true, pulsoParty: true, contadorParty: true
         },
         neon: {
-            estilo: 'onda', velocidad: 1.25, opacidadMin: 0.15, escala: true, escalaAmp: 0.5,
-            destello: true, temblor: true, alertaBorde: true, tinte: 'fijo', colorFijo: '#22d3ee',
-            anillo: true, radar: false, mira: false, miraGiro: true, rombo: true, cruz: false,
-            halo: true, flecha: true, vector: true,
-            marco: true, bordeCompleto: true, ejes: true, cuadricula: false, escaneo: false,
+            estilo: 'onda', velocidad: 1.25, velocidadRgb: 1.5, opacidadMin: 0.15,
+            escala: true, escalaAmp: 0.5, destello: true, temblor: true, alertaBorde: true,
+            tinte: 'fijo', colorFijo: '#22d3ee',
+            anillo: true, halo: true, mira: false, miraGiro: true, rombo: true, cruz: false,
+            marco: true, bordeCompleto: true, pulsoMarco: true, ejes: true,
             sector: true, coordenadas: false,
             estela: true, estelaLargo: 8, estelaEstilo: 'rombos',
             companeros: true, pulsoParty: true, contadorParty: false
         },
         sigilo: {
-            estilo: 'respira', velocidad: 0.85, opacidadMin: 0.32, escala: true, escalaAmp: 0.22,
-            destello: false, temblor: false, alertaBorde: false, tinte: 'original',
-            anillo: false, radar: false, mira: false, miraGiro: false, rombo: true, cruz: false,
-            halo: false, flecha: true, vector: false,
-            marco: false, bordeCompleto: false, ejes: false, cuadricula: false, escaneo: false,
+            estilo: 'respira', velocidad: 0.85, velocidadRgb: 0.8, opacidadMin: 0.32,
+            escala: true, escalaAmp: 0.22, destello: false, temblor: false, alertaBorde: false,
+            tinte: 'original',
+            anillo: false, halo: false, mira: false, miraGiro: false, rombo: true, cruz: false,
+            marco: false, bordeCompleto: false, pulsoMarco: false, ejes: false,
             sector: true, coordenadas: true,
             estela: false, estelaLargo: 3, estelaEstilo: 'puntos',
             companeros: false, pulsoParty: false, contadorParty: false
         },
         minimo: {
-            estilo: 'flash', velocidad: 1, opacidadMin: 0.1, escala: false, escalaAmp: 0.3,
-            destello: false, temblor: false, alertaBorde: false, tinte: 'original',
-            anillo: true, radar: false, mira: false, miraGiro: false, rombo: false, cruz: false,
-            halo: false, flecha: false, vector: false,
-            marco: false, bordeCompleto: false, ejes: false, cuadricula: false, escaneo: false,
+            estilo: 'flash', velocidad: 1.0, velocidadRgb: 1.0, opacidadMin: 0.1,
+            escala: false, escalaAmp: 0.3, destello: false, temblor: false, alertaBorde: false,
+            tinte: 'original',
+            anillo: true, halo: false, mira: false, miraGiro: false, rombo: false, cruz: false,
+            marco: false, bordeCompleto: false, pulsoMarco: false, ejes: false,
             sector: false, coordenadas: false,
             estela: false, estelaLargo: 3, estelaEstilo: 'puntos',
             companeros: false, pulsoParty: false, contadorParty: false
@@ -178,8 +190,8 @@
 
     const MINIMAP_KEYS = new Set([
         'escala', 'destello', 'temblor', 'alertaBorde',
-        'anillo', 'radar', 'mira', 'miraGiro', 'rombo', 'cruz', 'halo', 'flecha', 'vector',
-        'marco', 'bordeCompleto', 'ejes', 'cuadricula', 'escaneo', 'sector', 'coordenadas',
+        'anillo', 'halo', 'mira', 'miraGiro', 'rombo', 'cruz',
+        'marco', 'bordeCompleto', 'pulsoMarco', 'ejes', 'sector', 'coordenadas',
         'estela', 'companeros', 'pulsoParty', 'contadorParty',
         'estilo', 'tinte', 'estelaEstilo', 'estelaLargo'
     ]);
@@ -195,64 +207,48 @@
             // Punto WebGL2
             estilo: 'latido',
             velocidad: 1.0,
+            velocidadRgb: 1.2,
             opacidadMin: 0.24,
             escala: true,
             escalaAmp: 0.42,
             destello: true,
             temblor: false,
             alertaBorde: true,
-            tinte: 'foco',
-            colorFijo: '#22d3ee',
+            tinte: 'arcoiris',
+            colorFijo: '#ffffff',
             colorFocusOn: '#34d399',
             colorFocusOff: '#fbbf24',
             colorAlerta: '#f43f5e',
 
             // Sobre tu punto (GPU)
             anillo: true,
-            radar: true,
+            halo: true,
             mira: true,
             miraGiro: true,
             rombo: false,
             cruz: false,
-            halo: false,
-            flecha: true,
-            vector: false,
 
             // Sobre el minimapa (GPU)
             marco: true,
             bordeCompleto: false,
+            pulsoMarco: false,
             ejes: true,
-            cuadricula: false,
-            escaneo: false,
             sector: true,
             coordenadas: false,
 
-            // Movimiento y party (pools fijos)
+            // Movimiento y aliados (pools fijos)
             estela: true,
             estelaLargo: 5,
             estelaEstilo: 'puntos',
             companeros: true,
             pulsoParty: false,
-            contadorParty: false,
+            contadorParty: true,
 
             // Apariencia de overlays
             tamanoAnillo: 1.0,
             grosorLinea: 1.5,
             opacidadFrame: 0.9,
             velocidadGiro: 5.5,
-            velocidadEscaneo: 2.8,
-
-            // Aspectos visuales de la consola (v1.0)
-            aspecto: 'chasis',
-            aspectoSync: 'menu',
-            aspectosCiclo: ASPECTOS_IDS.slice(),
-            acentoCustom: false,
-            colorAcento: '#f59e0b',
-            navPos: 'lateral',
-            menuTam: 'normal',
-            radioEstilo: 'auto',
-            switchEstilo: 'auto',
-            opacidadMenu: 0.98,
 
             panelX: null,
             panelY: null
@@ -267,9 +263,9 @@
         if (!raw || typeof raw !== 'object') return base;
         const boolKeys = [
             'activo', 'escala', 'destello', 'temblor', 'alertaBorde',
-            'anillo', 'radar', 'mira', 'miraGiro', 'rombo', 'cruz', 'halo', 'flecha', 'vector',
-            'marco', 'bordeCompleto', 'ejes', 'cuadricula', 'escaneo', 'sector', 'coordenadas',
-            'estela', 'companeros', 'pulsoParty', 'contadorParty', 'acentoCustom'
+            'anillo', 'halo', 'mira', 'miraGiro', 'rombo', 'cruz',
+            'marco', 'bordeCompleto', 'pulsoMarco', 'ejes', 'sector', 'coordenadas',
+            'estela', 'companeros', 'pulsoParty', 'contadorParty'
         ];
         for (let i = 0; i < boolKeys.length; i++) {
             const k = boolKeys[i];
@@ -284,38 +280,24 @@
         if (LARGOS_ESTELA.includes(raw.estelaLargo)) base.estelaLargo = raw.estelaLargo;
         if (raw.presetActivo && Object.prototype.hasOwnProperty.call(PRESET_LABELS, raw.presetActivo)) {
             base.presetActivo = raw.presetActivo;
+        } else if (raw.presetActivo === 'radar') {
+            base.presetActivo = 'custom';
         }
 
-        if (raw.aspecto && ASPECTOS_BY_ID[raw.aspecto]) base.aspecto = raw.aspecto;
-        if (['menu', 'color', 'combo'].includes(raw.aspectoSync)) base.aspectoSync = raw.aspectoSync;
-        if (Array.isArray(raw.aspectosCiclo)) {
-            const valid = [];
-            for (let i = 0; i < raw.aspectosCiclo.length; i++) {
-                const id = raw.aspectosCiclo[i];
-                if (ASPECTOS_BY_ID[id] && valid.indexOf(id) === -1) valid.push(id);
-            }
-            if (valid.length > 0) base.aspectosCiclo = valid;
-        }
-        if (['lateral', 'mini', 'superior'].includes(raw.navPos)) base.navPos = raw.navPos;
-        if (['compacto', 'normal', 'grande'].includes(raw.menuTam)) base.menuTam = raw.menuTam;
-        if (['auto', 'recto', 'industrial', 'suave'].includes(raw.radioEstilo)) base.radioEstilo = raw.radioEstilo;
-        if (['auto', 'led', 'bloque', 'slider'].includes(raw.switchEstilo)) base.switchEstilo = raw.switchEstilo;
-
-        const colorKeys = ['colorFijo', 'colorFocusOn', 'colorFocusOff', 'colorAlerta', 'colorAcento'];
+        const colorKeys = ['colorFijo', 'colorFocusOn', 'colorFocusOff', 'colorAlerta'];
         for (let i = 0; i < colorKeys.length; i++) {
             const k = colorKeys[i];
             if (typeof raw[k] === 'string' && HEX_RE.test(raw[k])) base[k] = raw[k];
         }
 
         base.velocidad = clampNum(raw.velocidad, 0.5, 2.5, base.velocidad);
+        base.velocidadRgb = clampNum(raw.velocidadRgb, 0.4, 3.0, base.velocidadRgb);
         base.opacidadMin = clampNum(raw.opacidadMin, 0, 0.85, base.opacidadMin);
         base.escalaAmp = clampNum(raw.escalaAmp, 0.1, 0.8, base.escalaAmp);
         base.tamanoAnillo = clampNum(raw.tamanoAnillo, 0.8, 1.7, base.tamanoAnillo);
         base.grosorLinea = clampNum(raw.grosorLinea, 1.0, 3.0, base.grosorLinea);
         base.opacidadFrame = clampNum(raw.opacidadFrame, 0.25, 1.0, base.opacidadFrame);
         base.velocidadGiro = clampNum(raw.velocidadGiro, 2.0, 10.0, base.velocidadGiro);
-        base.velocidadEscaneo = clampNum(raw.velocidadEscaneo, 1.5, 6.0, base.velocidadEscaneo);
-        base.opacidadMenu = clampNum(raw.opacidadMenu, 0.72, 1.0, base.opacidadMenu);
         if (typeof raw.panelX === 'number' && Number.isFinite(raw.panelX)) base.panelX = raw.panelX;
         if (typeof raw.panelY === 'number' && Number.isFinite(raw.panelY)) base.panelY = raw.panelY;
         return base;
@@ -323,14 +305,13 @@
 
     function cargarPrefs() {
         const base = crearDefaults();
-        try {
-            const rawV10 = localStorage.getItem(CLAVE_GUARDADO);
-            if (rawV10) return aplicarGuardado(base, JSON.parse(rawV10));
-            const rawV9 = localStorage.getItem(CLAVE_V9);
-            if (rawV9) return aplicarGuardado(base, JSON.parse(rawV9));
-            const rawV8 = localStorage.getItem(CLAVE_V8);
-            if (rawV8) return aplicarGuardado(base, JSON.parse(rawV8));
-        } catch {}
+        const claves = [CLAVE_GUARDADO, CLAVE_V11, CLAVE_V10, CLAVE_V9, CLAVE_V8];
+        for (let i = 0; i < claves.length; i++) {
+            try {
+                const raw = localStorage.getItem(claves[i]);
+                if (raw) return aplicarGuardado(base, JSON.parse(raw));
+            } catch {}
+        }
         return base;
     }
 
@@ -396,7 +377,7 @@
 
     const prefs = cargarPrefs();
     let tieneEnfoque = document.hasFocus() && !document.hidden;
-    let tabActiva = 'control';
+    let tabActiva = 'general';
 
     // Paletas pre-calculadas en bytes (0 parsing en drawElements)
     const colorFijoBytes = new Uint8Array(3);
@@ -473,14 +454,12 @@
     // Referencias DOM
     let layerEl = null;
     let frameEl = null;
-    let gridEl = null;
     let gxEl = null;
     let gyEl = null;
     let secEl = null;
     let coordsEl = null;
     let cntEl = null;
     let beaconEl = null;
-    let arrowEl = null;
     const trailEls = [];
     const allyEls = [];
     let avisoEl = null;
@@ -503,7 +482,6 @@
     let lastFy = -9999;
     let lastFw = -1;
     let lastFh = -1;
-    let lastGridKey = '';
     let lastGx = -9999;
     let lastGy = -9999;
     let lastSector = '';
@@ -518,11 +496,6 @@
     let lastTrailY = -9999;
     let lastMoveMs = 0;
     let trailActive = false;
-
-    let dirBaseX = -9999;
-    let dirBaseY = -9999;
-    let lastArrowDeg = -9999;
-    let arrowMoving = false;
 
     let prevAllyCount = 0;
     let timerHeartbeat = null;
@@ -559,7 +532,7 @@
     function actualizarCanvasRect(canvas, forzar) {
         if (!canvas) return;
         const ahora = performance.now();
-        if (!forzar && canvas === targetCanvas && ahora - lastRectMs < 1200) return;
+        if (!forzar && canvas === targetCanvas && ahora - lastRectMs < 500) return;
         targetCanvas = canvas;
         const r = canvas.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
@@ -605,10 +578,6 @@
         if (!beaconVisible) return;
         beaconVisible = false;
         if (beaconEl) beaconEl.classList.remove('wf-on');
-        if (arrowEl && arrowMoving) {
-            arrowMoving = false;
-            arrowEl.classList.remove('wf-moving');
-        }
     }
 
     function ocultarFrame() {
@@ -622,8 +591,6 @@
         ocultarFrame();
         ocultarEstela();
         ocultarAliados();
-        dirBaseX = -9999;
-        dirBaseY = -9999;
         if (timerHeartbeat) {
             clearInterval(timerHeartbeat);
             timerHeartbeat = null;
@@ -642,16 +609,12 @@
                 trailActive = false;
                 for (let i = 0; i < trailEls.length; i++) trailEls[i].style.opacity = '0';
             }
-            if (arrowMoving && ahora - lastMoveMs > 1250) {
-                arrowMoving = false;
-                if (arrowEl) arrowEl.classList.remove('wf-moving');
-            }
         }, 320);
     }
 
     function aplicarColorCSS(hex, esArcoiris, ahora) {
         if (!layerEl) return;
-        if (esArcoiris && ahora - lastRainbowCssMs < 95) return;
+        if (esArcoiris && ahora - lastRainbowCssMs < 75) return;
         if (hex === lastCssColor) return;
         if (esArcoiris) lastRainbowCssMs = ahora;
         lastCssColor = hex;
@@ -660,25 +623,23 @@
 
     function sincronizarVarsCSS() {
         if (!layerEl) return;
+        const ringDur = Math.max(0.45, Math.min(1.6, 0.95 / prefs.velocidad));
         layerEl.style.setProperty('--wf-lw', `${prefs.grosorLinea.toFixed(2)}px`);
         layerEl.style.setProperty('--wf-frame-op', String(prefs.opacidadFrame));
         layerEl.style.setProperty('--wf-spin-dur', `${prefs.velocidadGiro.toFixed(2)}s`);
-        layerEl.style.setProperty('--wf-scan-dur', `${prefs.velocidadEscaneo.toFixed(2)}s`);
+        layerEl.style.setProperty('--wf-ring-dur', `${ringDur.toFixed(2)}s`);
     }
 
     function sincronizarClasesBeacon() {
         if (!beaconEl) return;
         const flashMode = esModoFlash(prefs.estilo);
         beaconEl.classList.toggle('wf-ring', prefs.anillo);
-        beaconEl.classList.toggle('wf-radar', prefs.anillo && prefs.radar);
         beaconEl.classList.toggle('wf-flash-sync', flashMode);
+        beaconEl.classList.toggle('wf-halo', prefs.halo);
         beaconEl.classList.toggle('wf-mira', prefs.mira);
         beaconEl.classList.toggle('wf-mira-spin', prefs.mira && prefs.miraGiro);
         beaconEl.classList.toggle('wf-rombo', prefs.rombo);
         beaconEl.classList.toggle('wf-cruz', prefs.cruz);
-        beaconEl.classList.toggle('wf-halo', prefs.halo);
-        beaconEl.classList.toggle('wf-arrow', prefs.flecha);
-        beaconEl.classList.toggle('wf-vec', prefs.flecha && prefs.vector);
     }
 
     function sincronizarClasesFrame() {
@@ -686,9 +647,8 @@
         frameEl.classList.toggle('wf-dim', !debeParpadear());
         frameEl.classList.toggle('wf-corners', prefs.marco);
         frameEl.classList.toggle('wf-border', prefs.bordeCompleto);
+        frameEl.classList.toggle('wf-frame-pulse', prefs.pulsoMarco);
         frameEl.classList.toggle('wf-ejes', prefs.ejes);
-        frameEl.classList.toggle('wf-grid', prefs.cuadricula);
-        frameEl.classList.toggle('wf-scan', prefs.escaneo);
         frameEl.classList.toggle('wf-sec', prefs.sector);
         frameEl.classList.toggle('wf-coords', prefs.coordenadas);
         frameEl.classList.toggle('wf-cnt', prefs.contadorParty);
@@ -702,15 +662,15 @@
     }
 
     function necesitaBeacon() {
-        return prefs.anillo || prefs.mira || prefs.rombo || prefs.cruz || prefs.halo || prefs.flecha;
+        return prefs.anillo || prefs.halo || prefs.mira || prefs.rombo || prefs.cruz;
     }
 
     function necesitaFrame() {
-        return prefs.marco || prefs.bordeCompleto || prefs.ejes || prefs.cuadricula ||
-            prefs.escaneo || prefs.sector || prefs.coordenadas || prefs.contadorParty;
+        return prefs.marco || prefs.bordeCompleto || prefs.ejes ||
+            prefs.sector || prefs.coordenadas || prefs.contadorParty;
     }
 
-    function actualizarOverlays(canvas, bg, dot, dots, skipTarget, nx, ny, padX, padY, a, b, c, d, tx, ty, cssHex, blinkActivo, flashOnEdge, esArcoiris, ahora) {
+    function actualizarOverlays(canvas, bg, dot, dots, skipTarget, nx, ny, a, b, c, d, tx, ty, cssHex, blinkActivo, flashOnEdge, esArcoiris, ahora) {
         if (!layerEl) return;
         asegurarHeartbeat();
         actualizarCanvasRect(canvas, false);
@@ -769,45 +729,7 @@
             ocultarEstela();
         }
 
-        // 2. Flecha + vector frontal
-        if (prefs.flecha && arrowEl) {
-            if (dirBaseX === -9999) {
-                dirBaseX = cssX;
-                dirBaseY = cssY;
-            } else {
-                const dx = cssX - dirBaseX;
-                const dy = cssY - dirBaseY;
-                const d2 = dx * dx + dy * dy;
-                if (d2 > 6400) {
-                    dirBaseX = cssX;
-                    dirBaseY = cssY;
-                    if (arrowMoving) {
-                        arrowMoving = false;
-                        arrowEl.classList.remove('wf-moving');
-                    }
-                } else if (d2 >= 4.84) {
-                    dirBaseX = cssX;
-                    dirBaseY = cssY;
-                    lastMoveMs = ahora;
-                    const deg = Math.atan2(dy, dx) * 57.2957795 + 90;
-                    let diff = Math.abs(deg - lastArrowDeg);
-                    if (diff > 180) diff = 360 - diff;
-                    if (diff >= 2.5) {
-                        lastArrowDeg = deg;
-                        arrowEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
-                    }
-                    if (!arrowMoving) {
-                        arrowMoving = true;
-                        arrowEl.classList.add('wf-moving');
-                    }
-                }
-            }
-        } else if (arrowMoving && arrowEl) {
-            arrowMoving = false;
-            arrowEl.classList.remove('wf-moving');
-        }
-
-        // 3. Beacon principal
+        // 2. Beacon principal (anillo único, halo, mira, rombo, cruz)
         if (blinkActivo && necesitaBeacon() && beaconEl) {
             const diam = Math.max(11, Math.min(34, Math.round(baseDotPx * 1.15 * prefs.tamanoAnillo)));
             if (!beaconVisible) {
@@ -835,12 +757,12 @@
             ocultarBeacon();
         }
 
-        // 4. Marco + borde + cuadrícula + escaneo + ejes + sector + coords + contador party
+        // 3. Marco + borde + ejes ajustados + sector + coords + contador
         if (necesitaFrame() && frameEl) {
-            const fx = canvasRect.left + (bg.minX * a + tx) * scaleX;
-            const fy = canvasRect.top + (bg.minY * d + ty) * scaleY;
-            const fw = bg.w * a * scaleX;
-            const fh = bg.h * d * scaleY;
+            const fx = canvasRect.left + (bg.minX * a + bg.minY * c + tx) * scaleX;
+            const fy = canvasRect.top + (bg.minX * b + bg.minY * d + ty) * scaleY;
+            const fw = Math.max(0, bg.w * a * scaleX);
+            const fh = Math.max(0, bg.h * d * scaleY);
 
             if (!frameVisible) {
                 frameVisible = true;
@@ -858,18 +780,9 @@
                 frameEl.style.width = `${fw.toFixed(1)}px`;
                 frameEl.style.height = `${fh.toFixed(1)}px`;
             }
-            if (prefs.cuadricula && gridEl) {
-                const insetY = ((padY / bg.h) * 100).toFixed(2);
-                const insetX = ((padX / bg.w) * 100).toFixed(2);
-                const gk = `${insetY}|${insetX}`;
-                if (gk !== lastGridKey) {
-                    lastGridKey = gk;
-                    gridEl.style.inset = `${insetY}% ${insetX}%`;
-                }
-            }
             if (prefs.ejes && gxEl && gyEl) {
-                const ry = cssY - fy;
-                const rx = cssX - fx;
+                const ry = Math.max(0, Math.min(fh, cssY - fy));
+                const rx = Math.max(0, Math.min(fw, cssX - fx));
                 if (Math.abs(ry - lastGy) >= 0.3) {
                     lastGy = ry;
                     gxEl.style.transform = `translate3d(0, ${ry.toFixed(1)}px, 0)`;
@@ -909,7 +822,7 @@
             ocultarFrame();
         }
 
-        // 5. Marcadores de party (pool fijo de 12)
+        // 4. Marcadores de aliados (pool fijo de 12)
         if (prefs.companeros && dots.length > 1) {
             let used = 0;
             const singleSkip = skipTarget.length === 1 ? skipTarget[0] : -1;
@@ -1117,8 +1030,8 @@
     // === HOOKS WEBGL2 (CERO getParameter / getUniform / readback) ===
     const protoGL2 = typeof WebGL2RenderingContext !== 'undefined' ? WebGL2RenderingContext.prototype : null;
 
-    if (protoGL2 && !protoGL2.__wfMapBlinkV10) {
-        protoGL2.__wfMapBlinkV10 = true;
+    if (protoGL2 && !protoGL2.__wfMapBlinkV12) {
+        protoGL2.__wfMapBlinkV12 = true;
 
         const origUseProgram = protoGL2.useProgram;
         const origGetUniformLocation = protoGL2.getUniformLocation;
@@ -1583,9 +1496,9 @@
             } else if (blinkActivo && prefs.tinte === 'arcoiris') {
                 esArcoiris = true;
                 useRgb = true;
-                hsvToRgbBytes((t * 0.00018 * vel) % 1, 0.88, 1.0, tmpRgb);
+                hsvToRgbBytes((t * 0.00028 * prefs.velocidadRgb) % 1, 0.9, 1.0, tmpRgb);
                 rgbBytes = tmpRgb;
-                cssHex = (t - lastRainbowCssMs >= 95 || !lastCssColor)
+                cssHex = (t - lastRainbowCssMs >= 75 || !lastCssColor)
                     ? bytesToHex(tmpRgb[0], tmpRgb[1], tmpRgb[2])
                     : lastCssColor;
             } else if (blinkActivo && prefs.tinte === 'fijo') {
@@ -1598,8 +1511,7 @@
 
             actualizarOverlays(
                 canvas, bg, dotPrincipal, dotsPool, skipIdxBuf,
-                nx, ny, padX, padY,
-                a, b, c, d, tx, ty,
+                nx, ny, a, b, c, d, tx, ty,
                 cssHex, blinkActivo, flashOnEdge, esArcoiris, t
             );
 
@@ -1694,14 +1606,14 @@
         };
     }
 
-    // === CONSOLA MODULAR v1.0 + 6 ASPECTOS VISUALES (CERO backdrop-filter) ===
+    // === MENÚ NEGRO Y BLANCO ESTILO GOTA.IO (CERO backdrop-filter) ===
     function mostrarAviso(msg, esApagado = false) {
         if (!avisoEl || !avisoTxt) return;
         avisoTxt.textContent = msg;
         avisoEl.classList.toggle('wf-apagado', esApagado);
         avisoEl.classList.add('wf-visible');
         clearTimeout(timerAviso);
-        timerAviso = setTimeout(() => avisoEl.classList.remove('wf-visible'), 1650);
+        timerAviso = setTimeout(() => avisoEl.classList.remove('wf-visible'), 1750);
     }
 
     function aplicarCambiosVisuales() {
@@ -1712,7 +1624,6 @@
         sincronizarClasesLayer();
         lastCssColor = '';
         lastBSize = 0;
-        lastGridKey = '';
         if (!prefs.activo) ocultarTodo();
         if (!prefs.estela) ocultarEstela();
         if (!prefs.companeros) ocultarAliados();
@@ -1720,100 +1631,10 @@
         if (!necesitaFrame()) ocultarFrame();
     }
 
-    function aplicarAcentoCustom(el) {
-        if (!el) return;
-        if (prefs.acentoCustom && HEX_RE.test(prefs.colorAcento)) {
-            hexToRgbBytes(prefs.colorAcento, tmpRgb);
-            const lum = (0.2126 * tmpRgb[0] + 0.7152 * tmpRgb[1] + 0.0722 * tmpRgb[2]) / 255;
-            el.style.setProperty('--wf-acc', prefs.colorAcento);
-            el.style.setProperty('--wf-acc-soft', `rgba(${tmpRgb[0]}, ${tmpRgb[1]}, ${tmpRgb[2]}, 0.16)`);
-            el.style.setProperty('--wf-acc-line', `rgba(${tmpRgb[0]}, ${tmpRgb[1]}, ${tmpRgb[2]}, 0.62)`);
-            el.style.setProperty('--wf-tx-on', lum > 0.54 ? '#121210' : '#ffffff');
-        } else {
-            el.style.removeProperty('--wf-acc');
-            el.style.removeProperty('--wf-acc-soft');
-            el.style.removeProperty('--wf-acc-line');
-            el.style.removeProperty('--wf-tx-on');
-        }
-    }
-
-    function aplicarTemaMenu() {
-        const asp = ASPECTOS_BY_ID[prefs.aspecto] || ASPECTOS[0];
-        if (panelEl) {
-            panelEl.dataset.aspect = asp.id;
-            panelEl.dataset.nav = prefs.navPos;
-            panelEl.dataset.tam = prefs.menuTam;
-            panelEl.dataset.radius = prefs.radioEstilo;
-            panelEl.dataset.swEff = prefs.switchEstilo === 'auto' ? asp.swDefault : prefs.switchEstilo;
-            panelEl.style.opacity = prefs.opacidadMenu >= 0.99 ? '' : prefs.opacidadMenu.toFixed(2);
-            aplicarAcentoCustom(panelEl);
-        }
-        if (avisoEl) {
-            avisoEl.dataset.aspect = asp.id;
-            aplicarAcentoCustom(avisoEl);
-        }
-        if (uiRefs) {
-            uiRefs.hdrAspTxt.textContent = asp.label;
-            uiRefs.hdrPreTxt.textContent = PRESET_LABELS[prefs.presetActivo] || 'Manual';
-        }
-    }
-
-    function aplicarSyncAspecto(asp) {
-        if (prefs.aspectoSync === 'color') {
-            prefs.tinte = 'fijo';
-            prefs.colorFijo = prefs.acentoCustom ? prefs.colorAcento : asp.accent;
-            prefs.presetActivo = 'custom';
-            aplicarCambiosVisuales();
-            return ` + Color`;
-        }
-        if (prefs.aspectoSync === 'combo') {
-            const p = PRESETS[asp.preset];
-            if (p) {
-                Object.assign(prefs, p);
-                prefs.presetActivo = asp.preset;
-                aplicarCambiosVisuales();
-                return ` + ${PRESET_LABELS[asp.preset]}`;
-            }
-        }
-        return '';
-    }
-
-    function activarAspecto(id, mostrarToast = true) {
-        const asp = ASPECTOS_BY_ID[id];
-        if (!asp) return;
-        prefs.aspecto = asp.id;
-        const extra = aplicarSyncAspecto(asp);
-        guardarPrefs();
-        aplicarTemaMenu();
-        if (mostrarToast) mostrarAviso(`Aspecto: ${asp.label}${extra}`, false);
-        if (diagAbierto) actualizarUI();
-    }
-
-    function ciclarAspecto() {
-        const pool = prefs.aspectosCiclo.length > 0 ? prefs.aspectosCiclo : ASPECTOS_IDS;
-        const cur = pool.indexOf(prefs.aspecto);
-        const nextId = pool[(cur + 1) % pool.length];
-        activarAspecto(nextId, true);
-    }
-
-    function ciclarPreset() {
-        const cur = PRESET_ORDER.indexOf(prefs.presetActivo);
-        const nextId = PRESET_ORDER[(cur + 1) % PRESET_ORDER.length];
-        const p = PRESETS[nextId];
-        if (!p) return;
-        Object.assign(prefs, p);
-        prefs.presetActivo = nextId;
-        guardarPrefs();
-        aplicarCambiosVisuales();
-        aplicarTemaMenu();
-        mostrarAviso(`Minimapa: ${PRESET_LABELS[nextId]}`, false);
-        if (diagAbierto) actualizarUI();
-    }
-
     function posicionarPanel() {
         if (!panelEl) return;
-        const w = panelEl.offsetWidth || 500;
-        const h = panelEl.offsetHeight || 380;
+        const w = panelEl.offsetWidth || 376;
+        const h = panelEl.offsetHeight || 420;
         const maxX = Math.max(8, window.innerWidth - w - 8);
         const maxY = Math.max(8, window.innerHeight - Math.min(h, window.innerHeight - 16) - 8);
         const x = prefs.panelX === null ? 16 : clampNum(prefs.panelX, 8, maxX, 16);
@@ -1825,12 +1646,18 @@
         tabActiva = id;
         if (!uiRefs) return;
         for (let i = 0; i < uiRefs.tabBtns.length; i++) {
-            const b = uiRefs.tabBtns[i];
-            b.classList.toggle('wf-on', b.dataset.tab === id);
+            uiRefs.tabBtns[i].classList.toggle('wf-on', uiRefs.tabBtns[i].dataset.tab === id);
         }
         for (let i = 0; i < uiRefs.tabPanes.length; i++) {
-            const p = uiRefs.tabPanes[i];
-            p.classList.toggle('wf-on', p.dataset.pane === id);
+            uiRefs.tabPanes[i].classList.toggle('wf-on', uiRefs.tabPanes[i].dataset.pane === id);
+        }
+    }
+
+    function actualizarPresetBtns() {
+        if (!uiRefs) return;
+        for (let i = 0; i < uiRefs.presetBtns.length; i++) {
+            const b = uiRefs.presetBtns[i];
+            b.classList.toggle('wf-on', prefs.presetActivo === b.dataset.preset);
         }
     }
 
@@ -1843,21 +1670,24 @@
         if (el && document.activeElement !== el) el.value = val;
     }
 
+    function setTextIfChanged(el, txt) {
+        if (el && el.textContent !== txt) el.textContent = txt;
+    }
+
     function actualizarUI() {
         if (!uiRefs) return;
         const vivo = performance.now() - estadoUI.ultimoHitMs < 850;
-        const asp = ASPECTOS_BY_ID[prefs.aspecto] || ASPECTOS[0];
 
-        uiRefs.pillDot.classList.toggle('wf-live', vivo && prefs.activo);
+        uiRefs.pillDot.classList.toggle('wf-live', vivo && prefs.activo && !estadoUI.enBorde);
         uiRefs.pillDot.classList.toggle('wf-warn', vivo && prefs.activo && estadoUI.enBorde);
-        uiRefs.pillTxt.textContent = !prefs.activo ? 'PAUSA' : (vivo ? (estadoUI.enBorde ? 'BORDE' : 'LIVE') : 'IDLE');
+        setTextIfChanged(
+            uiRefs.pillTxt,
+            !prefs.activo ? 'PAUSA' : (vivo ? (estadoUI.enBorde ? 'BORDE' : 'ACTIVO') : 'ESPERA')
+        );
 
-        uiRefs.hdrAspTxt.textContent = asp.label;
-        uiRefs.hdrPreTxt.textContent = PRESET_LABELS[prefs.presetActivo] || 'Manual';
-
-        uiRefs.sFoco.textContent = tieneEnfoque ? 'Enfocada' : 'Sin foco';
-        uiRefs.sSec.textContent = vivo ? (prefs.sector ? estadoUI.sector : (prefs.coordenadas ? estadoUI.coords : 'Activo')) : '—';
-        uiRefs.sPts.textContent = vivo ? `${estadoUI.puntosEnFrame} (#${estadoUI.objetivoIdx + 1})` : '0';
+        setTextIfChanged(uiRefs.sFoco, tieneEnfoque ? 'Enfocada' : 'Sin foco');
+        setTextIfChanged(uiRefs.sSec, vivo ? (prefs.sector ? estadoUI.sector : (prefs.coordenadas ? estadoUI.coords : 'Activo')) : '—');
+        setTextIfChanged(uiRefs.sPts, vivo ? `${estadoUI.puntosEnFrame} (#${estadoUI.objetivoIdx + 1})` : '0');
 
         for (let i = 0; i < uiRefs.toggles.length; i++) {
             const inp = uiRefs.toggles[i];
@@ -1869,56 +1699,38 @@
             b.classList.toggle('wf-on', String(prefs[b.dataset.seg]) === b.dataset.val);
         }
 
-        for (let i = 0; i < uiRefs.presetBtns.length; i++) {
-            const b = uiRefs.presetBtns[i];
-            b.classList.toggle('wf-on', prefs.presetActivo === b.dataset.preset);
-        }
+        actualizarPresetBtns();
 
-        for (let i = 0; i < uiRefs.aspectCards.length; i++) {
-            const c = uiRefs.aspectCards[i];
-            c.classList.toggle('wf-on', c.dataset.aspectPick === prefs.aspecto);
-        }
-
-        for (let i = 0; i < uiRefs.cycleChips.length; i++) {
-            const c = uiRefs.cycleChips[i];
-            c.classList.toggle('wf-on', prefs.aspectosCiclo.indexOf(c.dataset.cycleAsp) !== -1);
-        }
-        uiRefs.cycleCount.textContent = `${prefs.aspectosCiclo.length}/${ASPECTOS.length} en F8`;
+        setTextIfChanged(uiRefs.hintFoco, HINT_FOCO[prefs.modoFoco] || '');
+        setTextIfChanged(uiRefs.hintPunto, HINT_PUNTO[prefs.modoPunto] || '');
+        setTextIfChanged(uiRefs.hintEstilo, HINT_ESTILO[prefs.estilo] || '');
+        setTextIfChanged(uiRefs.hintTinte, HINT_TINTE[prefs.tinte] || '');
 
         uiRefs.objManualWrap.style.display = prefs.modoPunto === 'indice' ? 'flex' : 'none';
-        uiRefs.objVal.textContent = `Punto ${prefs.indicePunto + 1}`;
+        setTextIfChanged(uiRefs.objVal, `Punto ${prefs.indicePunto + 1}`);
 
         uiRefs.rowFijo.style.display = prefs.tinte === 'fijo' ? 'flex' : 'none';
         uiRefs.rowFoco.style.display = prefs.tinte === 'foco' ? 'flex' : 'none';
+        uiRefs.rowRgb.style.display = prefs.tinte === 'arcoiris' ? 'flex' : 'none';
         uiRefs.rowAlerta.style.display = prefs.alertaBorde ? 'flex' : 'none';
-        uiRefs.rowAcento.style.display = prefs.acentoCustom ? 'flex' : 'none';
+        uiRefs.estelaSub.style.display = prefs.estela ? 'flex' : 'none';
+
         setColorUI(uiRefs.cFijo, prefs.colorFijo);
         setColorUI(uiRefs.cOn, prefs.colorFocusOn);
         setColorUI(uiRefs.cOff, prefs.colorFocusOff);
         setColorUI(uiRefs.cAlerta, prefs.colorAlerta);
-        setColorUI(uiRefs.cAcento, prefs.colorAcento);
-
-        uiRefs.estelaSub.style.display = prefs.estela ? 'flex' : 'none';
 
         setSliderUI(uiRefs.rVel, uiRefs.vVel, prefs.velocidad, `${prefs.velocidad.toFixed(2)}×`);
+        setSliderUI(uiRefs.rVelRgb, uiRefs.vVelRgb, prefs.velocidadRgb, `${prefs.velocidadRgb.toFixed(1)}×`);
         setSliderUI(uiRefs.rOpMin, uiRefs.vOpMin, Math.round(prefs.opacidadMin * 100), `${Math.round(prefs.opacidadMin * 100)}%`);
-        setSliderUI(uiRefs.rEsc, uiRefs.vEsc, Math.round(prefs.escalaAmp * 100), `${Math.round(prefs.escalaAmp * 100)}%`);
         setSliderUI(uiRefs.rTam, uiRefs.vTam, Math.round(prefs.tamanoAnillo * 100), `${prefs.tamanoAnillo.toFixed(2)}×`);
-        setSliderUI(uiRefs.rGrosor, uiRefs.vGrosor, prefs.grosorLinea, `${prefs.grosorLinea.toFixed(1)} px`);
         setSliderUI(uiRefs.rOpFrame, uiRefs.vOpFrame, Math.round(prefs.opacidadFrame * 100), `${Math.round(prefs.opacidadFrame * 100)}%`);
-        setSliderUI(uiRefs.rGiro, uiRefs.vGiro, prefs.velocidadGiro, `${prefs.velocidadGiro.toFixed(1)} s`);
-        setSliderUI(uiRefs.rScan, uiRefs.vScan, prefs.velocidadEscaneo, `${prefs.velocidadEscaneo.toFixed(1)} s`);
-        setSliderUI(uiRefs.rOpMenu, uiRefs.vOpMenu, Math.round(prefs.opacidadMenu * 100), `${Math.round(prefs.opacidadMenu * 100)}%`);
-
-        uiRefs.masterCard.classList.toggle('wf-off', !prefs.activo);
-        uiRefs.rowEscAmp.classList.toggle('wf-dim', !prefs.escala);
-        uiRefs.rowGiroVel.classList.toggle('wf-dim', !prefs.miraGiro);
+        setSliderUI(uiRefs.rGrosor, uiRefs.vGrosor, prefs.grosorLinea, `${prefs.grosorLinea.toFixed(1)} px`);
     }
 
     function abrirPanel() {
         if (!panelEl) return;
         diagAbierto = true;
-        aplicarTemaMenu();
         renderTab(tabActiva);
         actualizarUI();
         panelEl.classList.add('wf-visible');
@@ -1936,40 +1748,9 @@
         }
     }
 
-    function buildToggleRow(key, title, desc) {
-        return `
-            <label class="wf-trow">
-                <span class="wf-tinfo"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</span>
-                <span class="wf-sw"><input type="checkbox" data-toggle="${key}"><i></i></span>
-            </label>
-        `;
-    }
-
-    function buildAspectCardsHTML() {
-        let html = '';
-        for (let i = 0; i < ASPECTOS.length; i++) {
-            const a = ASPECTOS[i];
-            html += `
-                <button type="button" class="wf-acard" data-aspect-pick="${a.id}">
-                    <span class="wf-swatches">
-                        <i style="background:${a.bg}"></i>
-                        <i style="background:${a.card}"></i>
-                        <i style="background:${a.accent}"></i>
-                    </span>
-                    <span class="wf-ainfo"><b>${a.label}</b><small>${a.mood}</small></span>
-                </button>
-            `;
-        }
-        return html;
-    }
-
-    function buildCycleChipsHTML() {
-        let html = '';
-        for (let i = 0; i < ASPECTOS.length; i++) {
-            const a = ASPECTOS[i];
-            html += `<button type="button" class="wf-cchip" data-cycle-asp="${a.id}"><i style="background:${a.accent}"></i>${a.label}</button>`;
-        }
-        return html;
+    function buildToggleChip(key, label, tip, note) {
+        const noteHtml = note ? `<small class="wf-cnote">${note}</small>` : '';
+        return `<label class="wf-chip" title="${tip}"><input type="checkbox" data-toggle="${key}"><span class="wf-chip-in"><span class="wf-chip-top"><b>${label}</b><i class="wf-dot-sw"></i></span>${noteHtml}</span></label>`;
     }
 
     function iniciarUI() {
@@ -1988,7 +1769,7 @@
             @keyframes wfMbSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
             @keyframes wfMbDiamond { 0%, 100% { transform: rotate(45deg) scale(0.94); opacity: 0.72; } 50% { transform: rotate(45deg) scale(1.16); opacity: 1; } }
             @keyframes wfMbHalo { 0% { transform: scale(0.75); opacity: 0.42; } 100% { transform: scale(1.85); opacity: 0; } }
-            @keyframes wfMbScan { 0% { transform: translate3d(0, -100%, 0); opacity: 0; } 12% { opacity: 0.85; } 88% { opacity: 0.85; } 100% { transform: translate3d(0, 0%, 0); opacity: 0; } }
+            @keyframes wfMbFramePulse { 0%, 100% { opacity: var(--wf-frame-op); } 50% { opacity: calc(var(--wf-frame-op) * 0.45); } }
             @keyframes wfMbAllyPulse { 0%, 100% { opacity: 0.28; } 50% { opacity: 0.78; } }
 
             /* === CAPA OVERLAY GPU === */
@@ -1998,20 +1779,21 @@
                 overflow: hidden;
                 pointer-events: none;
                 contain: strict;
-                color: #34d399;
-                --wf-c: #34d399;
+                color: #ffffff;
+                --wf-c: #ffffff;
                 --wf-lw: 1.5px;
                 --wf-frame-op: 0.9;
                 --wf-spin-dur: 5.5s;
-                --wf-scan-dur: 2.8s;
+                --wf-ring-dur: 0.95s;
                 z-index: 999994;
             }
             #wf-mb-frame {
                 position: fixed; left: 0; top: 0; width: 212px; height: 212px;
                 overflow: hidden; pointer-events: none; color: var(--wf-c);
-                opacity: 0; display: none; will-change: transform;
+                box-sizing: border-box; opacity: 0; display: none; will-change: transform, opacity;
             }
             #wf-mb-frame.wf-on { display: block; opacity: var(--wf-frame-op); }
+            #wf-mb-frame.wf-on.wf-frame-pulse:not(.wf-dim) { animation: wfMbFramePulse 2.2s ease-in-out infinite; }
             #wf-mb-frame.wf-on.wf-dim { opacity: calc(var(--wf-frame-op) * 0.56); }
             #wf-mb-frame > i {
                 position: absolute; width: 11px; height: 11px;
@@ -2022,24 +1804,14 @@
             #wf-mb-frame > i.wf-tr { top: 0; right: 0; border-top-width: var(--wf-lw); border-right-width: var(--wf-lw); }
             #wf-mb-frame > i.wf-bl { bottom: 0; left: 0; border-bottom-width: var(--wf-lw); border-left-width: var(--wf-lw); }
             #wf-mb-frame > i.wf-br { bottom: 0; right: 0; border-bottom-width: var(--wf-lw); border-right-width: var(--wf-lw); }
-            #wf-mb-border { position: absolute; inset: 0; border: var(--wf-lw) solid currentColor; opacity: 0.36; display: none; box-sizing: border-box; }
+            #wf-mb-border { position: absolute; inset: 0; border: var(--wf-lw) solid currentColor; opacity: 0.4; display: none; box-sizing: border-box; }
             #wf-mb-frame.wf-border #wf-mb-border { display: block; }
-            #wf-mb-grid {
-                position: absolute; inset: 5.66%; display: none; opacity: 0.24;
-                background-image: linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px);
-                background-size: 25% 25%; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; box-sizing: border-box;
-            }
-            #wf-mb-frame.wf-grid #wf-mb-grid { display: block; }
-            #wf-mb-scan { position: absolute; inset: 0; display: none; will-change: transform, opacity; }
-            #wf-mb-frame.wf-scan #wf-mb-scan { display: block; animation: wfMbScan var(--wf-scan-dur) linear infinite; }
-            #wf-mb-scan::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: currentColor; opacity: 0.72; }
-            #wf-mb-scan::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1px; height: 18px; background: linear-gradient(to top, currentColor, transparent); opacity: 0.16; }
             #wf-mb-gx, #wf-mb-gy { position: absolute; background: currentColor; opacity: 0; display: none; will-change: transform; }
             #wf-mb-frame.wf-ejes #wf-mb-gx { display: block; opacity: 0.34; left: 0; right: 0; top: 0; height: 1px; }
             #wf-mb-frame.wf-ejes #wf-mb-gy { display: block; opacity: 0.34; top: 0; bottom: 0; left: 0; width: 1px; }
             .wf-mb-chip-map {
                 position: absolute; padding: 0 4.5px; border-radius: 3px;
-                background: rgba(10, 12, 17, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);
+                background: rgba(8, 8, 10, 0.85); border: 1px solid rgba(255, 255, 255, 0.22);
                 color: currentColor; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
                 font-size: 9.5px; font-weight: 700; line-height: 1.4; letter-spacing: 0.35px;
                 display: none; white-space: nowrap;
@@ -2068,17 +1840,14 @@
                 border-radius: 50%; color: var(--wf-c); display: none; will-change: transform;
             }
             #wf-mb-beacon.wf-on { display: block; }
-            #wf-mb-beacon::before, #wf-mb-beacon::after {
+            #wf-mb-beacon::before {
                 content: ""; position: absolute; inset: 0; border-radius: 50%;
                 border: var(--wf-lw) solid currentColor; display: none; box-sizing: border-box;
                 will-change: transform, opacity;
             }
-            #wf-mb-beacon.wf-on.wf-ring::before { display: block; animation: wfMbRingLoop 0.95s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
-            #wf-mb-beacon.wf-on.wf-ring.wf-radar::after { display: block; animation: wfMbRingLoop 0.95s cubic-bezier(0.22, 0.61, 0.36, 1) -0.475s infinite; }
+            #wf-mb-beacon.wf-on.wf-ring::before { display: block; animation: wfMbRingLoop var(--wf-ring-dur) cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
             #wf-mb-beacon.wf-on.wf-ring.wf-flash-sync::before { animation: wfMbRingA 0.32s ease-out forwards; }
             #wf-mb-beacon.wf-on.wf-ring.wf-flash-sync.wf-alt::before { animation: wfMbRingB 0.32s ease-out forwards; }
-            #wf-mb-beacon.wf-on.wf-ring.wf-flash-sync.wf-radar::after { animation: wfMbRingA 0.32s ease-out 0.09s forwards; }
-            #wf-mb-beacon.wf-on.wf-ring.wf-flash-sync.wf-radar.wf-alt::after { animation: wfMbRingB 0.32s ease-out 0.09s forwards; }
             #wf-mb-halo { position: absolute; inset: -3px; border-radius: 50%; background: currentColor; display: none; will-change: transform, opacity; }
             #wf-mb-beacon.wf-on.wf-halo #wf-mb-halo { display: block; animation: wfMbHalo 1.05s ease-out infinite; }
             #wf-mb-rombo { position: absolute; inset: -3px; border: var(--wf-lw) solid currentColor; border-radius: 1.5px; display: none; box-sizing: border-box; will-change: transform, opacity; }
@@ -2095,124 +1864,28 @@
             #wf-mb-mira > i.wf-tr { top: 0; right: 0; border-top-width: var(--wf-lw); border-right-width: var(--wf-lw); }
             #wf-mb-mira > i.wf-bl { bottom: 0; left: 0; border-bottom-width: var(--wf-lw); border-left-width: var(--wf-lw); }
             #wf-mb-mira > i.wf-br { bottom: 0; right: 0; border-bottom-width: var(--wf-lw); border-right-width: var(--wf-lw); }
-            #wf-mb-arrow { position: absolute; inset: 0; opacity: 0; display: none; transition: opacity 0.18s ease; will-change: transform, opacity; }
-            #wf-mb-beacon.wf-on.wf-arrow #wf-mb-arrow { display: block; }
-            #wf-mb-beacon.wf-on.wf-arrow #wf-mb-arrow.wf-moving { opacity: 0.96; }
-            #wf-mb-arrow::before { content: ""; position: absolute; top: -9px; left: 50%; margin-left: -3.5px; width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-bottom: 5.5px solid currentColor; }
-            #wf-mb-arrow::after { content: ""; position: absolute; top: -22px; left: 50%; width: var(--wf-lw); height: 12px; transform: translateX(-50%); background: linear-gradient(to top, currentColor, transparent); display: none; opacity: 0.82; }
-            #wf-mb-beacon.wf-vec #wf-mb-arrow::after { display: block; }
 
-            /* === TOKENS DE LOS 6 ASPECTOS VISUALES (STATIC CSS, 0 LAG) === */
+            /* === ESTILO NEGRO Y BLANCO — PREDOMINIO NEGRO (0 BLUR) === */
             #wf-mb-panel, #wf-mb-aviso {
-                --wf-font: 'Segoe UI', system-ui, -apple-system, sans-serif;
-                --wf-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-                --wf-bg: #161614;
-                --wf-bg-alt: #10100e;
-                --wf-card: #1d1c19;
-                --wf-ctrl: #121210;
-                --wf-line: #2f2d28;
-                --wf-line-2: #46423a;
-                --wf-tx: #f3f1eb;
-                --wf-tx-dim: #9c968a;
-                --wf-tx-on: #161410;
-                --wf-acc: #f59e0b;
-                --wf-acc-soft: rgba(245, 158, 11, 0.16);
-                --wf-acc-line: rgba(245, 158, 11, 0.58);
-                --wf-r: 3px;
-                --wf-r-sm: 2px;
-                --wf-bg-img: none;
-                --wf-shadow: 0 18px 40px rgba(0, 0, 0, 0.62);
-            }
-            #wf-mb-panel[data-aspect="tinta"], #wf-mb-aviso[data-aspect="tinta"] {
-                --wf-bg: #0c0c0d;
-                --wf-bg-alt: #060607;
-                --wf-card: #141416;
+                --wf-font: 'Ubuntu', 'Segoe UI', system-ui, -apple-system, sans-serif;
+                --wf-bg: #0b0b0c;
+                --wf-head: #050506;
+                --wf-card: #131315;
                 --wf-ctrl: #080809;
-                --wf-line: #2b2b2f;
-                --wf-line-2: #48484f;
-                --wf-tx: #f5f5f2;
-                --wf-tx-dim: #95959c;
-                --wf-tx-on: #ffffff;
-                --wf-acc: #ef4444;
-                --wf-acc-soft: rgba(239, 68, 68, 0.16);
-                --wf-acc-line: rgba(239, 68, 68, 0.65);
-                --wf-r: 0px;
-                --wf-r-sm: 0px;
-            }
-            #wf-mb-panel[data-aspect="plano"], #wf-mb-aviso[data-aspect="plano"] {
-                --wf-bg: #0b1d36;
-                --wf-bg-alt: #081529;
-                --wf-card: rgba(16, 40, 72, 0.82);
-                --wf-ctrl: #071426;
-                --wf-line: rgba(125, 211, 252, 0.22);
-                --wf-line-2: rgba(125, 211, 252, 0.44);
-                --wf-tx: #e6f4ff;
-                --wf-tx-dim: #8bb4d6;
-                --wf-tx-on: #06182c;
-                --wf-acc: #38bdf8;
-                --wf-acc-soft: rgba(56, 189, 248, 0.16);
-                --wf-acc-line: rgba(56, 189, 248, 0.62);
-                --wf-r: 1px;
-                --wf-r-sm: 1px;
-                --wf-bg-img: linear-gradient(to right, rgba(125, 211, 252, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(125, 211, 252, 0.05) 1px, transparent 1px);
-            }
-            #wf-mb-panel[data-aspect="fosforo"], #wf-mb-aviso[data-aspect="fosforo"] {
-                --wf-font: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-                --wf-bg: #09110b;
-                --wf-bg-alt: #050a06;
-                --wf-card: #0e1911;
-                --wf-ctrl: #060c07;
-                --wf-line: #1f3b24;
-                --wf-line-2: #36663f;
-                --wf-tx: #dcfce7;
-                --wf-tx-dim: #76aa80;
-                --wf-tx-on: #071208;
-                --wf-acc: #a3e635;
-                --wf-acc-soft: rgba(163, 230, 53, 0.14);
-                --wf-acc-line: rgba(163, 230, 53, 0.62);
-                --wf-r: 0px;
-                --wf-r-sm: 0px;
-            }
-            #wf-mb-panel[data-aspect="cobalto"], #wf-mb-aviso[data-aspect="cobalto"] {
-                --wf-bg: #f1f0ec;
-                --wf-bg-alt: #e6e4de;
-                --wf-card: #fafaf8;
-                --wf-ctrl: #e2e0da;
-                --wf-line: #d1cec5;
-                --wf-line-2: #b5b1a7;
-                --wf-tx: #18181b;
-                --wf-tx-dim: #615e57;
-                --wf-tx-on: #ffffff;
-                --wf-acc: #2563eb;
-                --wf-acc-soft: rgba(37, 99, 235, 0.12);
-                --wf-acc-line: rgba(37, 99, 235, 0.52);
-                --wf-r: 8px;
-                --wf-r-sm: 5px;
-                --wf-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
-            }
-            #wf-mb-panel[data-aspect="carmesi"], #wf-mb-aviso[data-aspect="carmesi"] {
-                --wf-bg: #151026;
-                --wf-bg-alt: #0f0a1d;
-                --wf-card: #1e1635;
-                --wf-ctrl: #100b1f;
-                --wf-line: #3a2a61;
-                --wf-line-2: #584191;
-                --wf-tx: #faf5ff;
-                --wf-tx-dim: #b4a3d6;
-                --wf-tx-on: #160922;
-                --wf-acc: #e879f9;
-                --wf-acc-soft: rgba(232, 121, 249, 0.16);
-                --wf-acc-line: rgba(232, 121, 249, 0.62);
-                --wf-r: 4px;
-                --wf-r-sm: 3px;
+                --wf-line: rgba(255, 255, 255, 0.11);
+                --wf-line-2: rgba(255, 255, 255, 0.24);
+                --wf-tx: #f5f5f5;
+                --wf-tx-dim: #9a9a9e;
+                --wf-acc: #ffffff;
+                --wf-acc-tx: #09090b;
+                --wf-acc-soft: rgba(255, 255, 255, 0.12);
+                --wf-acc-line: rgba(255, 255, 255, 0.58);
+                --wf-off-track: #26262a;
+                --wf-off-knob: #8a8a90;
+                font-family: var(--wf-font);
             }
 
-            /* Sobrescritura de radios configurable */
-            #wf-mb-panel[data-radius="recto"] { --wf-r: 0px; --wf-r-sm: 0px; }
-            #wf-mb-panel[data-radius="industrial"] { --wf-r: 3px; --wf-r-sm: 2px; }
-            #wf-mb-panel[data-radius="suave"] { --wf-r: 12px; --wf-r-sm: 7px; }
-
-            /* === AVISO PILL (SINCRONIZADO AL ASPECTO) === */
+            /* === AVISO FLOTANTE === */
             #wf-mb-aviso {
                 position: fixed;
                 bottom: 24px;
@@ -2221,15 +1894,14 @@
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                padding: 6px 14px;
+                padding: 7px 14px;
                 background: var(--wf-bg);
                 border: 1px solid var(--wf-line-2);
-                border-radius: var(--wf-r-sm);
+                border-radius: 6px;
                 color: var(--wf-tx);
-                font-family: var(--wf-font);
-                font-size: 11.5px;
-                font-weight: 600;
-                letter-spacing: 0.2px;
+                font-size: 12px;
+                font-weight: 500;
+                box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
                 pointer-events: none;
                 user-select: none;
                 opacity: 0;
@@ -2238,29 +1910,27 @@
                 z-index: 999998;
             }
             #wf-mb-aviso.wf-visible { opacity: 1; visibility: visible; }
-            #wf-mb-aviso .wf-dot { width: 7px; height: 7px; border-radius: 1px; background: var(--wf-acc); }
-            #wf-mb-aviso.wf-apagado .wf-dot { background: #ef4444; }
+            #wf-mb-aviso .wf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wf-acc); }
+            #wf-mb-aviso.wf-apagado .wf-dot { background: transparent; border: 1.5px solid var(--wf-tx-dim); }
 
-            /* === CONSOLA MODULAR F9 === */
+            /* === PANEL PRINCIPAL F9 === */
             #wf-mb-panel, #wf-mb-panel * { box-sizing: border-box; }
             #wf-mb-panel {
                 position: fixed;
                 left: 0;
                 top: 0;
-                width: 504px;
+                width: 376px;
                 max-width: calc(100vw - 16px);
                 max-height: calc(100vh - 16px);
                 display: none;
                 flex-direction: column;
-                border-radius: var(--wf-r);
-                background-color: var(--wf-bg);
-                background-image: var(--wf-bg-img);
-                background-size: 20px 20px;
+                border-radius: 8px;
+                background: var(--wf-bg);
                 border: 1px solid var(--wf-line-2);
-                box-shadow: var(--wf-shadow);
+                border-top: 2px solid var(--wf-acc);
+                box-shadow: 0 18px 44px rgba(0, 0, 0, 0.85);
                 color: var(--wf-tx);
-                font-family: var(--wf-font);
-                font-size: 11px;
+                font-size: 12px;
                 line-height: 1.35;
                 user-select: none;
                 overflow: hidden;
@@ -2268,503 +1938,383 @@
             }
             #wf-mb-panel.wf-visible { display: flex; }
 
-            /* Anchos según tamaño y posición de nav */
-            #wf-mb-panel[data-tam="compacto"] { width: 452px; font-size: 10.2px; }
-            #wf-mb-panel[data-tam="grande"] { width: 560px; font-size: 11.8px; }
-            #wf-mb-panel[data-nav="mini"] { width: 432px; }
-            #wf-mb-panel[data-nav="mini"][data-tam="compacto"] { width: 392px; }
-            #wf-mb-panel[data-nav="mini"][data-tam="grande"] { width: 484px; }
-            #wf-mb-panel[data-nav="superior"] { width: 438px; }
-            #wf-mb-panel[data-nav="superior"][data-tam="compacto"] { width: 394px; }
-            #wf-mb-panel[data-nav="superior"][data-tam="grande"] { width: 496px; }
-
             /* Cabecera */
             .wf-head {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                padding: 8px 10px;
-                background: var(--wf-bg-alt);
+                padding: 9px 12px;
+                background: var(--wf-head);
                 border-bottom: 1px solid var(--wf-line);
-                border-left: 3px solid var(--wf-acc);
                 cursor: grab;
                 flex-shrink: 0;
             }
             .wf-head:active { cursor: grabbing; }
-            .wf-brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
-            .wf-brand strong {
-                font-size: 11.5px;
-                font-weight: 800;
-                letter-spacing: 0.7px;
-                text-transform: uppercase;
+            .wf-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+            .wf-title-wrap strong {
+                font-size: 12.5px;
+                font-weight: 700;
+                letter-spacing: 0.45px;
+                color: var(--wf-acc);
                 white-space: nowrap;
             }
-            .wf-subbrand { color: var(--wf-tx-dim); font-weight: 600; font-size: 10px; }
-            #wf-mb-panel[data-tam="compacto"] .wf-subbrand,
-            #wf-mb-panel[data-nav="mini"] .wf-subbrand { display: none; }
-
             .wf-pill {
                 display: inline-flex;
                 align-items: center;
-                gap: 4px;
-                padding: 1.5px 6px;
-                border-radius: var(--wf-r-sm);
+                gap: 5px;
+                padding: 2px 7px;
+                border-radius: 99px;
+                background: var(--wf-card);
                 border: 1px solid var(--wf-line);
-                background: var(--wf-card);
-                font-family: var(--wf-mono);
-                font-size: 9px;
-                font-weight: 700;
-                color: var(--wf-tx-dim);
-                white-space: nowrap;
-            }
-            .wf-pdot { width: 5px; height: 5px; border-radius: 50%; background: var(--wf-tx-dim); }
-            .wf-pdot.wf-live { background: #22c55e; }
-            .wf-pdot.wf-warn { background: #ef4444; }
-
-            .wf-hright { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-            .wf-hbtn {
-                appearance: none;
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-                padding: 3px 7px;
-                border: 1px solid var(--wf-line-2);
-                border-radius: var(--wf-r-sm);
-                background: var(--wf-card);
-                color: var(--wf-tx);
-                font-family: var(--wf-font);
                 font-size: 9.5px;
                 font-weight: 700;
-                cursor: pointer;
-                white-space: nowrap;
+                letter-spacing: 0.35px;
+                color: var(--wf-tx-dim);
             }
-            .wf-hbtn b { color: var(--wf-acc); font-weight: 800; }
-            .wf-hbtn:hover { background: var(--wf-acc-soft); border-color: var(--wf-acc-line); }
+            .wf-pdot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; }
+            .wf-pdot.wf-live { background: #ffffff; }
+            .wf-pdot.wf-warn { background: transparent; border: 1.5px solid #ffffff; }
             .wf-close {
                 appearance: none;
+                width: 24px;
+                height: 24px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
                 border: 1px solid transparent;
+                border-radius: 5px;
                 background: transparent;
                 color: var(--wf-tx-dim);
                 font-size: 13px;
-                line-height: 1;
-                padding: 3px 6px;
-                border-radius: var(--wf-r-sm);
                 cursor: pointer;
             }
-            .wf-close:hover { color: var(--wf-tx); background: var(--wf-ctrl); border-color: var(--wf-line); }
+            .wf-close:hover { background: var(--wf-card); color: var(--wf-acc); border-color: var(--wf-line-2); }
 
-            /* Cuerpo con navegación adaptable */
-            .wf-shell {
-                display: flex;
-                flex-direction: row;
-                min-height: 0;
-                flex: 1;
-            }
-            #wf-mb-panel[data-nav="superior"] .wf-shell { flex-direction: column; }
-
-            .wf-nav {
-                display: flex;
-                flex-direction: column;
-                gap: 2px;
-                width: 112px;
-                padding: 8px 6px;
-                background: var(--wf-bg-alt);
-                border-right: 1px solid var(--wf-line);
+            /* Pestañas */
+            .wf-tabs {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 4px;
+                padding: 7px 12px 0;
+                background: var(--wf-head);
+                border-bottom: 1px solid var(--wf-line);
                 flex-shrink: 0;
             }
-            #wf-mb-panel[data-nav="mini"] .wf-nav { width: 44px; padding: 8px 5px; align-items: center; }
-            #wf-mb-panel[data-nav="superior"] .wf-nav {
-                width: auto;
-                flex-direction: row;
-                display: grid;
-                grid-template-columns: repeat(5, 1fr);
-                padding: 5px 8px;
-                border-right: none;
-                border-bottom: 1px solid var(--wf-line);
-                gap: 3px;
-            }
-
             .wf-tab {
                 appearance: none;
-                display: flex;
-                align-items: center;
-                gap: 7px;
-                padding: 7px 8px;
-                border: 1px solid transparent;
-                border-left: 2px solid transparent;
-                border-radius: var(--wf-r-sm);
+                padding: 7px 6px;
+                border: none;
+                border-bottom: 2px solid transparent;
+                border-radius: 5px 5px 0 0;
                 background: transparent;
                 color: var(--wf-tx-dim);
                 font-family: inherit;
-                font-size: 10.5px;
-                font-weight: 700;
-                text-align: left;
+                font-size: 11.5px;
+                font-weight: 600;
                 cursor: pointer;
-                white-space: nowrap;
             }
-            .wf-nico { width: 13px; text-align: center; font-size: 11px; flex-shrink: 0; }
-            .wf-tab:hover { color: var(--wf-tx); background: var(--wf-card); }
+            .wf-tab:hover { color: var(--wf-tx); background: rgba(255, 255, 255, 0.05); }
             .wf-tab.wf-on {
-                background: var(--wf-acc-soft);
-                color: var(--wf-tx);
-                border-color: var(--wf-line);
-                border-left-color: var(--wf-acc);
-            }
-            .wf-tab.wf-on .wf-nico { color: var(--wf-acc); }
-
-            #wf-mb-panel[data-nav="mini"] .wf-tab { justify-content: center; padding: 8px 0; width: 32px; }
-            #wf-mb-panel[data-nav="mini"] .wf-ntxt { display: none; }
-            #wf-mb-panel[data-nav="superior"] .wf-tab {
-                justify-content: center;
-                padding: 5px 4px;
-                border-left: 1px solid transparent;
-                border-bottom: 2px solid transparent;
-                font-size: 9.8px;
-                gap: 4px;
-            }
-            #wf-mb-panel[data-nav="superior"] .wf-tab.wf-on {
-                border-left-color: var(--wf-line);
+                color: var(--wf-acc);
+                background: var(--wf-bg);
                 border-bottom-color: var(--wf-acc);
             }
-            #wf-mb-panel[data-nav="superior"][data-tam="compacto"] .wf-nico { display: none; }
 
-            /* Scroll area */
+            /* Cuerpo */
             .wf-body {
-                flex: 1;
-                min-width: 0;
-                padding: 10px 11px;
+                padding: 11px 12px;
                 overflow-y: auto;
-                max-height: min(440px, calc(100vh - 118px));
+                max-height: min(500px, calc(100vh - 130px));
                 scrollbar-width: thin;
-                scrollbar-color: var(--wf-line-2) transparent;
+                scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
             }
-            #wf-mb-panel[data-nav="superior"] .wf-body { max-height: min(410px, calc(100vh - 156px)); }
-            #wf-mb-panel[data-tam="compacto"] .wf-body { padding: 7px 9px; }
             .wf-body::-webkit-scrollbar { width: 5px; }
-            .wf-body::-webkit-scrollbar-thumb { background: var(--wf-line-2); border-radius: 2px; }
+            .wf-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
 
-            .wf-pane { display: none; flex-direction: column; gap: 8px; }
+            .wf-pane { display: none; flex-direction: column; gap: 9px; }
             .wf-pane.wf-on { display: flex; }
 
-            .wf-card {
-                display: flex;
-                flex-direction: column;
-                gap: 5px;
-                padding: 8px 9px;
-                border-radius: var(--wf-r-sm);
-                background: var(--wf-card);
-                border: 1px solid var(--wf-line);
+            /* Ayudas contextuales discretas */
+            .wf-hint {
+                margin: 0;
+                font-size: 10px;
+                line-height: 1.3;
+                color: var(--wf-tx-dim);
             }
-            #wf-mb-panel[data-tam="compacto"] .wf-card { padding: 6px 7px; gap: 4px; }
-            .wf-card.wf-off { opacity: 0.72; }
-            .wf-clbl {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding-bottom: 3px;
-                border-bottom: 1px dashed var(--wf-line);
-                font-size: 9.2px;
-                font-weight: 800;
-                letter-spacing: 0.65px;
-                text-transform: uppercase;
-                color: var(--wf-acc);
-            }
-            .wf-clbl small {
-                font-size: 8.8px;
-                font-weight: 600;
-                text-transform: none;
-                letter-spacing: 0;
+            .wf-sdesc {
+                font-size: 9.5px;
+                line-height: 1.25;
                 color: var(--wf-tx-dim);
             }
 
-            /* Telemetría */
-            .wf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+            /* Barra de estado */
+            .wf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
             .wf-sbox {
-                padding: 5px 7px;
-                border-radius: var(--wf-r-sm);
+                padding: 6px 8px;
+                border-radius: 6px;
                 background: var(--wf-ctrl);
                 border: 1px solid var(--wf-line);
+                text-align: center;
+            }
+            .wf-sbox span { display: block; font-size: 9.5px; color: var(--wf-tx-dim); }
+            .wf-sbox b { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 700; color: var(--wf-acc); }
+
+            /* Secciones */
+            .wf-sec {
                 display: flex;
                 flex-direction: column;
-                align-items: center;
+                gap: 7px;
+                padding: 9px;
+                border-radius: 6px;
+                background: var(--wf-card);
+                border: 1px solid var(--wf-line);
             }
-            .wf-sbox span { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.45px; color: var(--wf-tx-dim); }
-            .wf-sbox b { margin-top: 1px; font-family: var(--wf-mono); font-size: 11px; color: var(--wf-tx); font-weight: 700; }
+            .wf-stitle {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--wf-tx-dim);
+            }
+            .wf-kbd {
+                padding: 1px 5px;
+                border-radius: 4px;
+                background: var(--wf-ctrl);
+                border: 1px solid var(--wf-line-2);
+                color: var(--wf-tx);
+                font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+                font-size: 9.5px;
+                font-weight: 600;
+            }
 
-            /* Switches adaptativos (LED / BLOQUE / SLIDER) */
-            .wf-trow {
+            /* Interruptor principal */
+            .wf-master {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
                 gap: 10px;
-                padding: 2.5px 0;
+                padding: 9px 10px;
+                border-radius: 6px;
+                background: var(--wf-card);
+                border: 1px solid var(--wf-line);
                 cursor: pointer;
             }
-            .wf-trow.wf-dim { opacity: 0.48; }
-            .wf-tinfo { display: flex; flex-direction: column; min-width: 0; }
-            .wf-tinfo b { font-size: 10.6px; font-weight: 600; color: var(--wf-tx); }
-            .wf-tinfo small { font-size: 9px; color: var(--wf-tx-dim); }
-            .wf-sw { position: relative; flex-shrink: 0; }
-            .wf-sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 2; }
-            .wf-sw i { display: block; position: relative; font-style: normal; transition: background-color 0.12s ease, border-color 0.12s ease; }
+            .wf-master:hover { border-color: var(--wf-line-2); }
+            .wf-master-lbl { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--wf-acc); }
+            .wf-sw-lg { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+            .wf-sw-lg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 2; }
+            .wf-sw-lg i {
+                display: block; width: 100%; height: 100%; border-radius: 99px;
+                background: var(--wf-off-track); border: 1px solid var(--wf-line); transition: background-color 0.14s ease;
+            }
+            .wf-sw-lg i::after {
+                content: ""; position: absolute; top: 3px; left: 3px;
+                width: 14px; height: 14px; border-radius: 50%; background: var(--wf-off-knob);
+                transition: transform 0.14s ease, background-color 0.14s ease;
+            }
+            .wf-sw-lg input:checked + i { background: var(--wf-acc); border-color: var(--wf-acc); }
+            .wf-sw-lg input:checked + i::after { transform: translateX(16px); background: var(--wf-acc-tx); }
 
-            /* Estilo LED (industrial) */
-            #wf-mb-panel[data-sw-eff="led"] .wf-sw { width: 38px; height: 18px; }
-            #wf-mb-panel[data-sw-eff="led"] .wf-sw i {
-                width: 100%; height: 100%;
-                border-radius: var(--wf-r-sm);
+            /* Chips de interruptor compactos (2 columnas, con nota opcional) */
+            .wf-tgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .wf-chip { position: relative; display: block; cursor: pointer; height: 100%; }
+            .wf-chip input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+            .wf-chip-in {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                gap: 2px;
+                height: 100%;
+                padding: 6px 8px;
+                border-radius: 5px;
                 background: var(--wf-ctrl);
-                border: 1px solid var(--wf-line-2);
-            }
-            #wf-mb-panel[data-sw-eff="led"] .wf-sw i::after {
-                content: "";
-                position: absolute;
-                top: 2px; left: 2px;
-                width: 14px; height: 12px;
-                border-radius: 1px;
-                background: var(--wf-tx-dim);
-                transition: transform 0.12s ease, background-color 0.12s ease;
-            }
-            #wf-mb-panel[data-sw-eff="led"] .wf-sw input:checked + i {
-                background: var(--wf-acc-soft);
-                border-color: var(--wf-acc);
-            }
-            #wf-mb-panel[data-sw-eff="led"] .wf-sw input:checked + i::after {
-                transform: translateX(18px);
-                background: var(--wf-acc);
-            }
-
-            /* Estilo BLOQUE (editorial/terminal ON-OFF) */
-            #wf-mb-panel[data-sw-eff="bloque"] .wf-sw { width: 42px; height: 18px; }
-            #wf-mb-panel[data-sw-eff="bloque"] .wf-sw i {
-                width: 100%; height: 100%;
-                border-radius: var(--wf-r-sm);
-                background: var(--wf-ctrl);
-                border: 1px solid var(--wf-line-2);
-                display: flex; align-items: center; justify-content: center;
-                font-family: var(--wf-mono);
-                font-size: 8.5px;
-                font-weight: 800;
-                letter-spacing: 0.4px;
+                border: 1px solid var(--wf-line);
                 color: var(--wf-tx-dim);
+                font-size: 11px;
+                font-weight: 500;
+                transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
             }
-            #wf-mb-panel[data-sw-eff="bloque"] .wf-sw i::after { content: "OFF"; }
-            #wf-mb-panel[data-sw-eff="bloque"] .wf-sw input:checked + i {
-                background: var(--wf-acc);
-                border-color: var(--wf-acc);
-                color: var(--wf-tx-on);
+            .wf-chip-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                width: 100%;
             }
-            #wf-mb-panel[data-sw-eff="bloque"] .wf-sw input:checked + i::after { content: "ON"; }
-
-            /* Estilo SLIDER (clásico suave) */
-            #wf-mb-panel[data-sw-eff="slider"] .wf-sw { width: 32px; height: 18px; }
-            #wf-mb-panel[data-sw-eff="slider"] .wf-sw i {
-                width: 100%; height: 100%;
+            .wf-chip-top b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .wf-cnote {
+                display: block;
+                font-size: 9.2px;
+                line-height: 1.22;
+                color: #7d7d84;
+                font-weight: 400;
+            }
+            .wf-chip:hover .wf-chip-in { border-color: var(--wf-line-2); color: var(--wf-tx); }
+            .wf-chip input:checked + .wf-chip-in {
+                background: var(--wf-acc-soft);
+                border-color: var(--wf-acc-line);
+                color: var(--wf-acc);
+            }
+            .wf-chip input:checked + .wf-chip-in .wf-cnote { color: #b4b4bb; }
+            .wf-dot-sw {
+                position: relative;
+                width: 24px;
+                height: 14px;
                 border-radius: 99px;
-                background: var(--wf-ctrl);
-                border: 1px solid var(--wf-line-2);
+                background: var(--wf-off-track);
+                flex-shrink: 0;
+                transition: background-color 0.12s ease;
             }
-            #wf-mb-panel[data-sw-eff="slider"] .wf-sw i::after {
+            .wf-dot-sw::after {
                 content: "";
                 position: absolute;
-                top: 2px; left: 2px;
-                width: 12px; height: 12px;
+                top: 2px;
+                left: 2px;
+                width: 10px;
+                height: 10px;
                 border-radius: 50%;
-                background: var(--wf-tx-dim);
+                background: var(--wf-off-knob);
                 transition: transform 0.12s ease, background-color 0.12s ease;
             }
-            #wf-mb-panel[data-sw-eff="slider"] .wf-sw input:checked + i {
-                background: var(--wf-acc-soft);
-                border-color: var(--wf-acc);
-            }
-            #wf-mb-panel[data-sw-eff="slider"] .wf-sw input:checked + i::after {
-                transform: translateX(14px);
-                background: var(--wf-acc);
-            }
+            .wf-chip input:checked + .wf-chip-in .wf-dot-sw { background: var(--wf-acc); }
+            .wf-chip input:checked + .wf-chip-in .wf-dot-sw::after { transform: translateX(10px); background: var(--wf-acc-tx); }
 
             /* Segmentos y botones */
             .wf-seg {
                 display: grid;
                 grid-auto-flow: column;
                 grid-auto-columns: 1fr;
-                gap: 2px;
-                padding: 2px;
-                border-radius: var(--wf-r-sm);
+                gap: 3px;
+                padding: 3px;
+                border-radius: 6px;
                 background: var(--wf-ctrl);
                 border: 1px solid var(--wf-line);
             }
             .wf-seg button, .wf-btn {
                 appearance: none;
                 border: 1px solid transparent;
+                border-radius: 4px;
                 background: transparent;
                 color: var(--wf-tx-dim);
                 font-family: inherit;
-                font-size: 9.8px;
-                font-weight: 700;
-                padding: 4.5px 4px;
-                border-radius: var(--wf-r-sm);
+                font-size: 11px;
+                font-weight: 600;
+                padding: 5px 4px;
                 cursor: pointer;
                 text-align: center;
                 white-space: nowrap;
             }
-            .wf-seg button:hover { color: var(--wf-tx); background: var(--wf-card); }
+            .wf-seg button:hover { color: var(--wf-acc); background: rgba(255, 255, 255, 0.08); }
             .wf-seg button.wf-on {
                 background: var(--wf-acc);
                 border-color: var(--wf-acc);
-                color: var(--wf-tx-on);
+                color: var(--wf-acc-tx);
             }
 
-            .wf-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-            .wf-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
-            .wf-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+            .wf-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+            .wf-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+            .wf-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
             .wf-btn {
                 background: var(--wf-ctrl);
                 border-color: var(--wf-line-2);
                 color: var(--wf-tx);
+                padding: 6px 5px;
+                font-size: 11px;
             }
-            .wf-btn:hover { background: var(--wf-acc-soft); border-color: var(--wf-acc-line); }
-            .wf-btn.wf-on {
-                background: var(--wf-acc);
+            .wf-btn:hover { background: rgba(255, 255, 255, 0.12); color: var(--wf-acc); border-color: rgba(255, 255, 255, 0.4); }
+            .wf-btn.wf-on { background: var(--wf-acc); border-color: var(--wf-acc); color: var(--wf-acc-tx); }
+            .wf-btn.wf-danger:hover {
+                background: rgba(255, 255, 255, 0.16);
                 border-color: var(--wf-acc);
-                color: var(--wf-tx-on);
+                color: var(--wf-acc);
             }
-            .wf-btn.wf-primary {
-                background: var(--wf-acc);
-                border-color: var(--wf-acc);
-                color: var(--wf-tx-on);
-                padding: 6px 8px;
-                font-size: 10.5px;
-            }
-            .wf-btn.wf-primary:hover { filter: brightness(1.06); }
-            .wf-btn.wf-danger:hover { background: rgba(239, 68, 68, 0.16); border-color: #ef4444; color: #f87171; }
-            #wf-mb-panel[data-aspect="cobalto"] .wf-btn.wf-danger:hover { color: #b91c1c; }
 
-            /* Tarjetas de aspectos visuales */
-            .wf-agrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
-            .wf-acard {
-                appearance: none;
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                padding: 6px 7px;
-                border-radius: var(--wf-r-sm);
-                border: 1px solid var(--wf-line);
-                background: var(--wf-ctrl);
-                color: var(--wf-tx);
-                font-family: inherit;
-                text-align: left;
-                cursor: pointer;
-            }
-            .wf-acard:hover { border-color: var(--wf-line-2); background: var(--wf-card); }
-            .wf-acard.wf-on { border-color: var(--wf-acc); background: var(--wf-acc-soft); }
-            .wf-swatches { display: inline-flex; width: 27px; height: 18px; border-radius: 2px; overflow: hidden; border: 1px solid rgba(128, 128, 128, 0.35); flex-shrink: 0; }
-            .wf-swatches i { flex: 1; display: block; }
-            .wf-ainfo { display: flex; flex-direction: column; min-width: 0; }
-            .wf-ainfo b { font-size: 10.2px; font-weight: 700; color: var(--wf-tx); }
-            .wf-ainfo small { font-size: 8.8px; color: var(--wf-tx-dim); }
-
-            /* Chips de rotación F8 */
-            .wf-cchips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-            .wf-cchip {
-                appearance: none;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                gap: 5px;
-                padding: 4px 5px;
-                border-radius: var(--wf-r-sm);
-                border: 1px solid var(--wf-line);
-                background: var(--wf-ctrl);
-                color: var(--wf-tx-dim);
-                font-family: inherit;
-                font-size: 9.5px;
-                font-weight: 700;
-                cursor: pointer;
-            }
-            .wf-cchip i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; opacity: 0.4; }
-            .wf-cchip.wf-on { border-color: var(--wf-acc-line); background: var(--wf-acc-soft); color: var(--wf-tx); }
-            .wf-cchip.wf-on i { opacity: 1; }
-
-            .wf-step {
+            /* Selector manual, colores y sub-opciones */
+            .wf-step, .wf-colrow {
                 display: none;
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                padding: 4px 6px;
-                border-radius: var(--wf-r-sm);
+                padding: 5px 8px;
+                border-radius: 5px;
                 background: var(--wf-ctrl);
                 border: 1px solid var(--wf-line);
+                font-size: 11px;
             }
-            .wf-step b { font-size: 10.5px; color: var(--wf-tx); }
-            .wf-step .wf-btn { padding: 2px 10px; font-size: 12px; line-height: 1.1; }
-
-            .wf-colrow {
-                display: none;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                padding: 4px 7px;
-                border-radius: var(--wf-r-sm);
-                background: var(--wf-ctrl);
-                border: 1px solid var(--wf-line);
-                font-size: 9.8px;
-                color: var(--wf-tx);
-            }
-            .wf-colrow label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+            .wf-step .wf-btn { padding: 2px 11px; font-size: 13px; line-height: 1.1; }
+            .wf-colrow label { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--wf-tx); }
             .wf-colrow input[type="color"] {
-                width: 26px; height: 18px; padding: 0;
-                border: 1px solid var(--wf-line-2); border-radius: 2px;
+                width: 24px; height: 18px; padding: 0;
+                border: 1px solid var(--wf-line-2); border-radius: 4px;
                 background: transparent; cursor: pointer;
             }
+            .wf-colrow.wf-rgb-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 7px 8px; }
 
             .wf-sub {
                 display: none;
                 flex-direction: column;
-                gap: 4px;
-                margin-top: 2px;
-                padding: 5px 7px;
-                border-radius: var(--wf-r-sm);
+                gap: 5px;
+                padding: 6px 8px;
+                border-radius: 5px;
                 background: var(--wf-ctrl);
                 border: 1px solid var(--wf-line);
             }
-            .wf-sub-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 9.6px; color: var(--wf-tx-dim); }
-            .wf-sub-row .wf-seg { width: 170px; padding: 2px; }
+            .wf-sub-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                font-size: 11px;
+                color: var(--wf-tx-dim);
+            }
+            .wf-sub-row .wf-seg { width: 184px; padding: 2px; }
+            .wf-sub-row .wf-seg button { font-size: 10.5px; padding: 3px 4px; }
 
+            /* Deslizadores */
             .wf-srow { display: flex; flex-direction: column; gap: 3px; }
-            .wf-srow.wf-dim { opacity: 0.45; }
-            .wf-shead { display: flex; justify-content: space-between; font-size: 10px; color: var(--wf-tx); }
-            .wf-shead b { color: var(--wf-acc); font-family: var(--wf-mono); font-size: 9.8px; }
+            .wf-shead { display: flex; justify-content: space-between; font-size: 11px; color: var(--wf-tx); }
+            .wf-shead b { color: var(--wf-acc); font-weight: 700; font-variant-numeric: tabular-nums; }
             .wf-srow input[type="range"] {
-                width: 100%; height: 4px; margin: 3px 0 2px; appearance: none;
-                border-radius: 2px; background: var(--wf-line-2); outline: none; cursor: pointer;
+                width: 100%; height: 5px; margin: 2px 0; appearance: none;
+                border-radius: 99px; background: var(--wf-off-track); outline: none; cursor: pointer;
             }
             .wf-srow input[type="range"]::-webkit-slider-thumb {
-                appearance: none; width: 12px; height: 12px; border-radius: var(--wf-r-sm);
+                appearance: none; width: 14px; height: 14px; border-radius: 50%;
+                background: var(--wf-acc); border: 2px solid var(--wf-bg); cursor: pointer;
+            }
+            .wf-srow input[type="range"]::-moz-range-thumb {
+                width: 14px; height: 14px; border-radius: 50%;
                 background: var(--wf-acc); border: 2px solid var(--wf-bg); cursor: pointer;
             }
 
-            .wf-keys { display: flex; flex-direction: column; gap: 4px; }
-            .wf-krow { display: flex; align-items: center; justify-content: space-between; font-size: 9.8px; color: var(--wf-tx-dim); }
-            .wf-krow kbd {
-                padding: 1px 6px; border-radius: var(--wf-r-sm);
-                background: var(--wf-ctrl); border: 1px solid var(--wf-line-2);
-                color: var(--wf-tx); font-family: var(--wf-mono); font-size: 9.2px; font-weight: 700;
+            /* Atajos compactos */
+            .wf-kline {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 6px 10px;
+                font-size: 10px;
+                color: var(--wf-tx-dim);
             }
+            .wf-kline span { display: inline-flex; align-items: center; gap: 4px; }
 
+            /* Pie */
             .wf-foot {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                padding: 5px 10px;
-                background: var(--wf-bg-alt);
+                padding: 7px 12px;
+                background: var(--wf-head);
                 border-top: 1px solid var(--wf-line);
-                font-size: 9.2px;
+                font-size: 10px;
                 color: var(--wf-tx-dim);
                 flex-shrink: 0;
             }
-            .wf-foot a { color: var(--wf-tx); text-decoration: none; font-weight: 700; }
-            .wf-foot a:hover { color: var(--wf-acc); }
+            .wf-foot a { color: var(--wf-acc); text-decoration: none; font-weight: 700; }
+            .wf-foot a:hover { text-decoration: underline; }
         `;
         document.head.appendChild(estilo);
 
@@ -2776,15 +2326,12 @@
         frameEl.id = 'wf-mb-frame';
         frameEl.innerHTML = `
             <div id="wf-mb-border"></div>
-            <div id="wf-mb-grid"></div>
-            <div id="wf-mb-scan"></div>
             <div id="wf-mb-gx"></div><div id="wf-mb-gy"></div>
             <i class="wf-tl"></i><i class="wf-tr"></i><i class="wf-bl"></i><i class="wf-br"></i>
             <span id="wf-mb-sec" class="wf-mb-chip-map">—</span>
             <span id="wf-mb-coords" class="wf-mb-chip-map">—</span>
             <span id="wf-mb-cnt" class="wf-mb-chip-map">—</span>
         `;
-        gridEl = frameEl.querySelector('#wf-mb-grid');
         gxEl = frameEl.querySelector('#wf-mb-gx');
         gyEl = frameEl.querySelector('#wf-mb-gy');
         secEl = frameEl.querySelector('#wf-mb-sec');
@@ -2815,9 +2362,7 @@
             <div id="wf-mb-rombo"></div>
             <div id="wf-mb-cruz"></div>
             <div id="wf-mb-mira"><i class="wf-tl"></i><i class="wf-tr"></i><i class="wf-bl"></i><i class="wf-br"></i></div>
-            <div id="wf-mb-arrow"></div>
         `;
-        arrowEl = beaconEl.querySelector('#wf-mb-arrow');
         layerEl.appendChild(beaconEl);
 
         document.body.appendChild(layerEl);
@@ -2833,316 +2378,229 @@
         document.body.appendChild(avisoEl);
         avisoTxt = avisoEl.querySelector('#wf-mb-aviso-txt');
 
-        // Consola modular F9
+        // Menú negro y blanco (F9)
         panelEl = document.createElement('div');
         panelEl.id = 'wf-mb-panel';
         panelEl.innerHTML = `
             <div class="wf-head" id="wf-mb-drag">
-                <div class="wf-brand">
-                    <strong>WARFRE! <span class="wf-subbrand">// MINIMAPA v1.0</span></strong>
-                    <span class="wf-pill"><span class="wf-pdot" id="wf-pdot"></span><span id="wf-ptxt">IDLE</span></span>
+                <div class="wf-title-wrap">
+                    <strong>MINIMAPA TÁCTICO</strong>
+                    <span class="wf-pill"><span class="wf-pdot" id="wf-pdot"></span><span id="wf-ptxt">ESPERA</span></span>
                 </div>
-                <div class="wf-hright">
-                    <button type="button" class="wf-hbtn" id="wf-hdr-asp" title="Cambiar aspecto visual (F8)">↻ <b id="wf-hdr-asp-txt">Chasis</b></button>
-                    <button type="button" class="wf-hbtn" id="wf-hdr-pre" title="Cambiar estilo del minimapa">◈ <b id="wf-hdr-pre-txt">Manual</b></button>
-                    <button type="button" class="wf-close" id="wf-mb-cerrar" title="Cerrar (Esc)">✕</button>
-                </div>
+                <button type="button" class="wf-close" id="wf-mb-cerrar" title="Cerrar (Esc)">✕</button>
             </div>
 
-            <div class="wf-shell">
-                <nav class="wf-nav">
-                    <button type="button" class="wf-tab" data-tab="control" title="Control"><span class="wf-nico">■</span><span class="wf-ntxt">Control</span></button>
-                    <button type="button" class="wf-tab" data-tab="punto" title="Punto"><span class="wf-nico">◉</span><span class="wf-ntxt">Punto</span></button>
-                    <button type="button" class="wf-tab" data-tab="capas" title="Capas"><span class="wf-nico">◫</span><span class="wf-ntxt">Capas</span></button>
-                    <button type="button" class="wf-tab" data-tab="aspectos" title="Aspectos"><span class="wf-nico">◐</span><span class="wf-ntxt">Aspectos</span></button>
-                    <button type="button" class="wf-tab" data-tab="ajustes" title="Ajustes"><span class="wf-nico">≡</span><span class="wf-ntxt">Ajustes</span></button>
-                </nav>
+            <div class="wf-tabs">
+                <button type="button" class="wf-tab" data-tab="general">General</button>
+                <button type="button" class="wf-tab" data-tab="punto">Punto</button>
+                <button type="button" class="wf-tab" data-tab="capas">Capas</button>
+            </div>
 
-                <div class="wf-body">
-                    <!-- CONTROL -->
-                    <div class="wf-pane" data-pane="control">
-                        <div class="wf-stats">
-                            <div class="wf-sbox"><span>Pestaña</span><b id="wf-s-foco">—</b></div>
-                            <div class="wf-sbox"><span>Ubicación</span><b id="wf-s-sec">—</b></div>
-                            <div class="wf-sbox"><span>Puntos</span><b id="wf-s-pts">0</b></div>
+            <div class="wf-body">
+                <!-- GENERAL -->
+                <div class="wf-pane" data-pane="general">
+                    <div class="wf-stats">
+                        <div class="wf-sbox" title="Si esta pestaña o ventana del navegador está activa"><span>Ventana</span><b id="wf-s-foco">—</b></div>
+                        <div class="wf-sbox" title="Cuadrante actual dentro del minimapa (A1–D4)"><span>Sector</span><b id="wf-s-sec">—</b></div>
+                        <div class="wf-sbox" title="Total de puntos en el mapa y número que estás siguiendo"><span>Puntos</span><b id="wf-s-pts">0</b></div>
+                    </div>
+
+                    <label class="wf-master">
+                        <span class="wf-master-lbl">Activar efecto <kbd class="wf-kbd">Home</kbd></span>
+                        <span class="wf-sw-lg"><input type="checkbox" data-toggle="activo"><i></i></span>
+                    </label>
+
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Perfil rápido</span><span style="font-weight:400;font-size:9.5px">Ajustes listos</span></div>
+                        <div class="wf-presets">
+                            <button type="button" class="wf-btn" data-preset="tactico" title="Latido por enfoque, mira giratoria, cruz y ejes">Táctico</button>
+                            <button type="button" class="wf-btn" data-preset="rgb" title="Color RGB continuo con halo, mira, borde y estela de aros">RGB</button>
+                            <button type="button" class="wf-btn" data-preset="neon" title="Onda rápida cian fija con rombo, borde pulsante y estela larga">Neón</button>
+                            <button type="button" class="wf-btn" data-preset="sigilo" title="Discreto: respiración suave y rombo en color original">Sigilo</button>
+                            <button type="button" class="wf-btn" data-preset="minimo" title="Solo flash y anillo simple, sin marco ni extras">Mínimo</button>
                         </div>
+                    </div>
 
-                        <div class="wf-card" id="wf-master-card">
-                            ${buildToggleRow('activo', 'Activar parpadeo', 'Interruptor general (Home)')}
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Parpadear en (ventana)</span><kbd class="wf-kbd">F2</kbd></div>
+                        <div class="wf-seg">
+                            <button type="button" data-seg="modoFoco" data-val="enfocada" title="Solo cuando esta pestaña está activa">Enfocada</button>
+                            <button type="button" data-seg="modoFoco" data-val="desenfocada" title="Solo cuando estás en otra pestaña o ventana">Sin foco</button>
+                            <button type="button" data-seg="modoFoco" data-val="siempre" title="Siempre activo, tenga o no foco la ventana">Siempre</button>
                         </div>
+                        <p class="wf-hint" id="wf-hint-foco"></p>
+                    </div>
 
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Estilos del minimapa</span><small>1 clic</small></div>
-                            <div class="wf-presets">
-                                <button type="button" class="wf-btn" data-preset="tactico">Táctico</button>
-                                <button type="button" class="wf-btn" data-preset="radar">Radar</button>
-                                <button type="button" class="wf-btn" data-preset="neon">Neón</button>
-                                <button type="button" class="wf-btn" data-preset="sigilo">Sigilo</button>
-                                <button type="button" class="wf-btn" data-preset="minimo">Mínimo</button>
-                            </div>
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Seguir punto</span><kbd class="wf-kbd">End</kbd></div>
+                        <div class="wf-seg">
+                            <button type="button" data-seg="modoPunto" data-val="auto" title="Enfoca automáticamente el punto que coincide con tu cámara">Auto</button>
+                            <button type="button" data-seg="modoPunto" data-val="todos" title="Aplica los efectos a todos los puntos visibles en el mapa">Todos</button>
+                            <button type="button" data-seg="modoPunto" data-val="indice" title="Fija un solo punto por número (#1, #2…)">Manual</button>
                         </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Cuándo parpadea</span><small>F2</small></div>
-                            <div class="wf-seg">
-                                <button type="button" data-seg="modoFoco" data-val="enfocada">Enfocada</button>
-                                <button type="button" data-seg="modoFoco" data-val="desenfocada">Sin foco</button>
-                                <button type="button" data-seg="modoFoco" data-val="siempre">Siempre</button>
-                            </div>
+                        <p class="wf-hint" id="wf-hint-punto"></p>
+                        <div class="wf-step" id="wf-obj-manual">
+                            <button type="button" class="wf-btn" id="wf-obj-prev" title="Punto anterior">−</button>
+                            <b id="wf-obj-val">Punto 1</b>
+                            <button type="button" class="wf-btn" id="wf-obj-next" title="Siguiente punto">+</button>
                         </div>
+                    </div>
 
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Qué punto seguir</span><small>End</small></div>
-                            <div class="wf-seg">
-                                <button type="button" data-seg="modoPunto" data-val="auto">Auto (Cám.)</button>
-                                <button type="button" data-seg="modoPunto" data-val="todos">Todos</button>
-                                <button type="button" data-seg="modoPunto" data-val="indice">Manual</button>
-                            </div>
-                            <div class="wf-step" id="wf-obj-manual">
-                                <button type="button" class="wf-btn" id="wf-obj-prev">−</button>
-                                <b id="wf-obj-val">Punto 1</b>
-                                <button type="button" class="wf-btn" id="wf-obj-next">+</button>
+                    <div class="wf-grid2">
+                        <button type="button" class="wf-btn" id="wf-btn-center">Centrar</button>
+                        <button type="button" class="wf-btn wf-danger" id="wf-btn-reset">Restablecer</button>
+                    </div>
+
+                    <div class="wf-kline">
+                        <span><kbd class="wf-kbd">Home</kbd> Pausar</span>
+                        <span><kbd class="wf-kbd">F2</kbd> Ventana</span>
+                        <span><kbd class="wf-kbd">End</kbd> Punto</span>
+                        <span><kbd class="wf-kbd">F9</kbd> Menú</span>
+                    </div>
+                </div>
+
+                <!-- PUNTO -->
+                <div class="wf-pane" data-pane="punto">
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Ritmo</span></div>
+                        <div class="wf-grid3">
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="pulso">Pulso</button>
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="latido">Latido</button>
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="flash">Flash</button>
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="respira">Respiración</button>
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="dobleFlash">Doble flash</button>
+                            <button type="button" class="wf-btn" data-seg="estilo" data-val="onda">Onda</button>
+                        </div>
+                        <p class="wf-hint" id="wf-hint-estilo"></p>
+                    </div>
+
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Color</span></div>
+                        <div class="wf-seg">
+                            <button type="button" data-seg="tinte" data-val="original">Original</button>
+                            <button type="button" data-seg="tinte" data-val="foco">Enfoque</button>
+                            <button type="button" data-seg="tinte" data-val="fijo">Fijo</button>
+                            <button type="button" data-seg="tinte" data-val="arcoiris">RGB</button>
+                        </div>
+                        <p class="wf-hint" id="wf-hint-tinte"></p>
+                        <div class="wf-colrow" id="wf-row-fijo">
+                            <label>Color fijo <input type="color" id="wf-c-fijo" value="${prefs.colorFijo}"></label>
+                        </div>
+                        <div class="wf-colrow" id="wf-row-foco">
+                            <label>Enfocada <input type="color" id="wf-c-on" value="${prefs.colorFocusOn}"></label>
+                            <label>Sin foco <input type="color" id="wf-c-off" value="${prefs.colorFocusOff}"></label>
+                        </div>
+                        <div class="wf-colrow wf-rgb-row" id="wf-row-rgb">
+                            <div class="wf-srow">
+                                <div class="wf-shead"><span>Velocidad RGB</span><b id="wf-v-rgb">1.2×</b></div>
+                                <input type="range" id="wf-r-rgb" min="0.4" max="3.0" step="0.1">
                             </div>
                         </div>
                     </div>
 
-                    <!-- PUNTO -->
-                    <div class="wf-pane" data-pane="punto">
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Ritmo de parpadeo</span><small>WebGL2</small></div>
-                            <div class="wf-grid3">
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="pulso">Pulso</button>
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="latido">Latido</button>
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="flash">Flash</button>
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="respira">Respiración</button>
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="dobleFlash">Doble flash</button>
-                                <button type="button" class="wf-btn" data-seg="estilo" data-val="onda">Onda</button>
-                            </div>
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Efectos</span></div>
+                        <div class="wf-tgrid">
+                            ${buildToggleChip('escala', 'Cambiar tamaño', 'Agranda y encoge el punto al ritmo del parpadeo', '')}
+                            ${buildToggleChip('destello', 'Destello', 'Agrega un brillo blanco rápido en el pico del parpadeo', 'Brillo blanco en el pico')}
+                            ${buildToggleChip('temblor', 'Temblor', 'Vibración sutil del punto durante el pico', '')}
+                            ${buildToggleChip('alertaBorde', 'Alerta borde', 'Cambia de color cuando te acercas al límite del mapa', 'Cambia color en la orilla')}
                         </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Animación y alerta</span><small>0 uploads extra</small></div>
-                            ${buildToggleRow('escala', 'Respiración de tamaño', 'Agranda y encoge el punto')}
-                            ${buildToggleRow('destello', 'Destello blanco', 'Brillo intenso en el pico')}
-                            ${buildToggleRow('temblor', 'Micro-temblor', 'Vibración sutil al pulsar')}
-                            ${buildToggleRow('alertaBorde', 'Alerta borde', 'Cambia de color cerca de la orilla')}
-                            <div class="wf-colrow" id="wf-row-alerta">
-                                <label>Color alerta borde <input type="color" id="wf-c-alerta" value="${prefs.colorAlerta}"></label>
-                            </div>
+                        <div class="wf-colrow" id="wf-row-alerta">
+                            <label>Color de alerta <input type="color" id="wf-c-alerta" value="${prefs.colorAlerta}"></label>
                         </div>
+                    </div>
 
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Color del punto</span></div>
-                            <div class="wf-seg">
-                                <button type="button" data-seg="tinte" data-val="original">Original</button>
-                                <button type="button" data-seg="tinte" data-val="foco">Enfoque</button>
-                                <button type="button" data-seg="tinte" data-val="fijo">Fijo</button>
-                                <button type="button" data-seg="tinte" data-val="arcoiris">Arcoíris</button>
-                            </div>
-                            <div class="wf-colrow" id="wf-row-fijo">
-                                <label>Tinte fijo <input type="color" id="wf-c-fijo" value="${prefs.colorFijo}"></label>
-                            </div>
-                            <div class="wf-colrow" id="wf-row-foco">
-                                <label>Enfocada <input type="color" id="wf-c-on" value="${prefs.colorFocusOn}"></label>
-                                <label>Sin foco <input type="color" id="wf-c-off" value="${prefs.colorFocusOff}"></label>
-                            </div>
+                    <div class="wf-sec">
+                        <div class="wf-srow">
+                            <div class="wf-shead"><span>Velocidad</span><b id="wf-v-vel">1.00×</b></div>
+                            <input type="range" id="wf-r-vel" min="0.5" max="2.5" step="0.05">
                         </div>
+                        <div class="wf-srow">
+                            <div class="wf-shead"><span>Opacidad mínima</span><b id="wf-v-opmin">24%</b></div>
+                            <input type="range" id="wf-r-opmin" min="0" max="85" step="1">
+                            <span class="wf-sdesc">Qué tan visible queda tu punto al bajar el parpadeo (0% = desaparece).</span>
+                        </div>
+                    </div>
+                </div>
 
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Dinámica</span></div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Velocidad</span><b id="wf-v-vel">1.00×</b></div>
-                                <input type="range" id="wf-r-vel" min="0.5" max="2.5" step="0.05">
+                <!-- CAPAS -->
+                <div class="wf-pane" data-pane="capas">
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>En tu punto</span></div>
+                        <div class="wf-tgrid">
+                            ${buildToggleChip('anillo', 'Anillo', 'Onda circular expansiva alrededor de tu punto', '')}
+                            ${buildToggleChip('halo', 'Halo', 'Brillo difuso pulsante detrás de tu punto', 'Resplandor suave de fondo')}
+                            ${buildToggleChip('mira', 'Mira', 'Cuatro esquinas tácticas rodeando tu punto', '')}
+                            ${buildToggleChip('miraGiro', 'Giro de mira', 'Rota lentamente la mira; activa Mira automáticamente', 'Rota la mira (la activa)')}
+                            ${buildToggleChip('rombo', 'Rombo', 'Cuadro girado pulsante sobre tu punto', '')}
+                            ${buildToggleChip('cruz', 'Cruz', 'Marcas cardinales (+) alrededor de tu punto', '')}
+                        </div>
+                    </div>
+
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>En el mapa</span></div>
+                        <div class="wf-tgrid">
+                            ${buildToggleChip('marco', 'Marco', 'Muestra solo las 4 esquinas del minimapa', '')}
+                            ${buildToggleChip('bordeCompleto', 'Borde', 'Dibuja la línea completa alrededor del minimapa', 'Contorno completo del mapa')}
+                            ${buildToggleChip('ejes', 'Ejes X / Y', 'Líneas cruzadas dentro del mapa que siguen tu posición', 'Líneas cruzadas a tu punto')}
+                            ${buildToggleChip('pulsoMarco', 'Pulso marco', 'Efecto de respiración en el marco o borde del minimapa', 'Hace latir marco o borde')}
+                            ${buildToggleChip('sector', 'Sector', 'Etiqueta con tu cuadrante actual (de A1 a D4)', 'Cuadrante actual (A1–D4)')}
+                            ${buildToggleChip('coordenadas', 'Coordenadas', 'Muestra tu posición X · Y en porcentaje del mapa', 'Posición X · Y en %')}
+                        </div>
+                    </div>
+
+                    <div class="wf-sec">
+                        <div class="wf-stitle"><span>Estela y aliados</span></div>
+                        <div class="wf-tgrid">
+                            ${buildToggleChip('estela', 'Estela', 'Deja un rastro temporal detrás de tu punto al moverte', 'Rastro detrás de tu punto')}
+                            ${buildToggleChip('companeros', 'Aliados', 'Solo afecta a compañeros: dibuja aros en los demás puntos del minimapa', 'Solo afecta a compañeros')}
+                            ${buildToggleChip('pulsoParty', 'Pulso aliados', 'Solo afecta a compañeros: anima sus aros con pulso suave y activa Aliados', 'Solo compañeros; activa Aliados')}
+                            ${buildToggleChip('contadorParty', 'Contador', 'Muestra cuántos puntos hay en total en el minimapa (tú y compañeros)', 'Total de puntos visibles')}
+                        </div>
+                        <div class="wf-sub" id="wf-estela-sub">
+                            <div class="wf-sub-row">
+                                <span>Forma</span>
+                                <div class="wf-seg">
+                                    <button type="button" data-seg="estelaEstilo" data-val="puntos">Puntos</button>
+                                    <button type="button" data-seg="estelaEstilo" data-val="aros">Aros</button>
+                                    <button type="button" data-seg="estelaEstilo" data-val="rombos">Rombos</button>
+                                </div>
                             </div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Opacidad mínima</span><b id="wf-v-opmin">24%</b></div>
-                                <input type="range" id="wf-r-opmin" min="0" max="85" step="1">
-                            </div>
-                            <div class="wf-srow" id="wf-row-escamp">
-                                <div class="wf-shead"><span>Fuerza de escala</span><b id="wf-v-esc">42%</b></div>
-                                <input type="range" id="wf-r-esc" min="10" max="80" step="2">
+                            <div class="wf-sub-row">
+                                <span>Largo</span>
+                                <div class="wf-seg">
+                                    <button type="button" data-seg="estelaLargo" data-val="3">3</button>
+                                    <button type="button" data-seg="estelaLargo" data-val="5">5</button>
+                                    <button type="button" data-seg="estelaLargo" data-val="8">8</button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- CAPAS (3 secciones existentes) -->
-                    <div class="wf-pane" data-pane="capas">
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Sobre tu punto</span><small>GPU</small></div>
-                            ${buildToggleRow('anillo', 'Anillo', 'Onda expansiva principal')}
-                            ${buildToggleRow('radar', 'Radar x2', 'Doble onda desfasada')}
-                            ${buildToggleRow('mira', 'Mira táctica', 'Cuatro esquinas alrededor')}
-                            ${buildToggleRow('rombo', 'Rombo', 'Diamante pulsante a 45°')}
-                            ${buildToggleRow('cruz', 'Cruz táctica', 'Marcas cardinales cortas (+)')}
-                            ${buildToggleRow('halo', 'Halo suave', 'Luz circular sin blur')}
-                            ${buildToggleRow('flecha', 'Flecha de rumbo', 'Apunta hacia donde avanzas')}
-                            ${buildToggleRow('vector', 'Vector frontal', 'Línea guía delante de la flecha')}
+                    <div class="wf-sec">
+                        <div class="wf-srow">
+                            <div class="wf-shead"><span>Tamaño indicador</span><b id="wf-v-tam">1.00×</b></div>
+                            <input type="range" id="wf-r-tam" min="80" max="170" step="5">
+                            <span class="wf-sdesc">Escala solo el indicador de tu punto (anillo, mira, halo, etc.).</span>
                         </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Sobre el minimapa</span><small>GPU</small></div>
-                            ${buildToggleRow('marco', 'Marco', 'Esquinas en L alrededor del cuadro')}
-                            ${buildToggleRow('bordeCompleto', 'Borde completo', 'Contorno fino continuo')}
-                            ${buildToggleRow('ejes', 'Ejes X/Y', 'Guías cruzadas a tu posición')}
-                            ${buildToggleRow('cuadricula', 'Cuadrícula 4×4', 'Rejilla alineada a A1–D4')}
-                            ${buildToggleRow('escaneo', 'Escaneo radar', 'Barra móvil de arriba a abajo')}
-                            ${buildToggleRow('sector', 'Sector (A1–D4)', 'Etiqueta arriba a la izquierda')}
-                            ${buildToggleRow('coordenadas', 'Coordenadas %', 'Posición X · Y abajo a la izquierda')}
+                        <div class="wf-srow">
+                            <div class="wf-shead"><span>Opacidad del mapa</span><b id="wf-v-opframe">90%</b></div>
+                            <input type="range" id="wf-r-opframe" min="25" max="100" step="5">
+                            <span class="wf-sdesc">Solo afecta marco, borde, ejes y etiquetas; no oculta el minimapa real.</span>
                         </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Movimiento y party</span><small>Pools fijos</small></div>
-                            ${buildToggleRow('estela', 'Estela de movimiento', 'Rastro al desplazarte')}
-                            <div class="wf-sub" id="wf-estela-sub">
-                                <div class="wf-sub-row">
-                                    <span>Estilo</span>
-                                    <div class="wf-seg">
-                                        <button type="button" data-seg="estelaEstilo" data-val="puntos">Puntos</button>
-                                        <button type="button" data-seg="estelaEstilo" data-val="aros">Aros</button>
-                                        <button type="button" data-seg="estelaEstilo" data-val="rombos">Rombos</button>
-                                    </div>
-                                </div>
-                                <div class="wf-sub-row">
-                                    <span>Largo</span>
-                                    <div class="wf-seg">
-                                        <button type="button" data-seg="estelaLargo" data-val="3">3</button>
-                                        <button type="button" data-seg="estelaLargo" data-val="5">5</button>
-                                        <button type="button" data-seg="estelaLargo" data-val="8">8</button>
-                                    </div>
-                                </div>
-                            </div>
-                            ${buildToggleRow('companeros', 'Marcadores party', 'Anillos tenues en otros puntos')}
-                            ${buildToggleRow('pulsoParty', 'Pulso party', 'Respiración suave en aliados')}
-                            ${buildToggleRow('contadorParty', 'Contador party', 'Total visible arriba a la derecha')}
-                        </div>
-                    </div>
-
-                    <!-- ASPECTOS VISUALES -->
-                    <div class="wf-pane" data-pane="aspectos">
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Cambio rápido de aspecto</span><small>0 impacto FPS</small></div>
-                            <div class="wf-grid2">
-                                <button type="button" class="wf-btn wf-primary" id="wf-btn-next-aspect">↻ Siguiente aspecto (F8)</button>
-                                <button type="button" class="wf-btn" id="wf-btn-next-preset">◈ Siguiente minimapa</button>
-                            </div>
-                            <div class="wf-clbl" style="margin-top:4px; border-bottom:none; padding-bottom:0;"><span>Al cambiar aspecto, aplicar en:</span></div>
-                            <div class="wf-seg">
-                                <button type="button" data-seg="aspectoSync" data-val="menu">Solo menú</button>
-                                <button type="button" data-seg="aspectoSync" data-val="color">Menú + Color</button>
-                                <button type="button" data-seg="aspectoSync" data-val="combo">Combo completo</button>
-                            </div>
-                        </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Selector visual</span><small>6 temas</small></div>
-                            <div class="wf-agrid">${buildAspectCardsHTML()}</div>
-                        </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Rotación del botón ↻ / F8</span><small id="wf-cycle-cnt">6/6 en F8</small></div>
-                            <div class="wf-cchips">${buildCycleChipsHTML()}</div>
-                        </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Diseño de la consola</span><small>Solo CSS</small></div>
-                            <div class="wf-sub-row">
-                                <span>Navegación</span>
-                                <div class="wf-seg" style="width:205px;">
-                                    <button type="button" data-seg="navPos" data-val="lateral">Lateral</button>
-                                    <button type="button" data-seg="navPos" data-val="mini">Mini</button>
-                                    <button type="button" data-seg="navPos" data-val="superior">Superior</button>
-                                </div>
-                            </div>
-                            <div class="wf-sub-row">
-                                <span>Tamaño</span>
-                                <div class="wf-seg" style="width:205px;">
-                                    <button type="button" data-seg="menuTam" data-val="compacto">Compacto</button>
-                                    <button type="button" data-seg="menuTam" data-val="normal">Normal</button>
-                                    <button type="button" data-seg="menuTam" data-val="grande">Grande</button>
-                                </div>
-                            </div>
-                            <div class="wf-sub-row">
-                                <span>Esquinas</span>
-                                <div class="wf-seg" style="width:205px;">
-                                    <button type="button" data-seg="radioEstilo" data-val="auto">Tema</button>
-                                    <button type="button" data-seg="radioEstilo" data-val="recto">0px</button>
-                                    <button type="button" data-seg="radioEstilo" data-val="industrial">3px</button>
-                                    <button type="button" data-seg="radioEstilo" data-val="suave">12px</button>
-                                </div>
-                            </div>
-                            <div class="wf-sub-row">
-                                <span>Switches</span>
-                                <div class="wf-seg" style="width:205px;">
-                                    <button type="button" data-seg="switchEstilo" data-val="auto">Tema</button>
-                                    <button type="button" data-seg="switchEstilo" data-val="led">LED</button>
-                                    <button type="button" data-seg="switchEstilo" data-val="bloque">ON/OFF</button>
-                                    <button type="button" data-seg="switchEstilo" data-val="slider">Slider</button>
-                                </div>
-                            </div>
-                            ${buildToggleRow('acentoCustom', 'Color de acento propio', 'Sobrescribe el acento del tema actual')}
-                            <div class="wf-colrow" id="wf-row-acento">
-                                <label>Color de acento <input type="color" id="wf-c-acento" value="${prefs.colorAcento}"></label>
-                            </div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Opacidad del menú</span><b id="wf-v-opmenu">98%</b></div>
-                                <input type="range" id="wf-r-opmenu" min="72" max="100" step="2">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- AJUSTES -->
-                    <div class="wf-pane" data-pane="ajustes">
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Apariencia de overlays</span><small>En vivo</small></div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Tamaño anillo / mira</span><b id="wf-v-tam">1.00×</b></div>
-                                <input type="range" id="wf-r-tam" min="80" max="170" step="5">
-                            </div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Grosor de líneas</span><b id="wf-v-grosor">1.5 px</b></div>
-                                <input type="range" id="wf-r-grosor" min="1" max="3" step="0.2">
-                            </div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Opacidad marco / ejes</span><b id="wf-v-opframe">90%</b></div>
-                                <input type="range" id="wf-r-opframe" min="25" max="100" step="5">
-                            </div>
-                            ${buildToggleRow('miraGiro', 'Mira giratoria', 'Rotación continua de las esquinas')}
-                            <div class="wf-srow" id="wf-row-giro">
-                                <div class="wf-shead"><span>Velocidad de giro</span><b id="wf-v-giro">5.5 s</b></div>
-                                <input type="range" id="wf-r-giro" min="2" max="10" step="0.5">
-                            </div>
-                            <div class="wf-srow">
-                                <div class="wf-shead"><span>Velocidad de escaneo</span><b id="wf-v-scan">2.8 s</b></div>
-                                <input type="range" id="wf-r-scan" min="1.5" max="6" step="0.2">
-                            </div>
-                        </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Atajos de teclado</span><small>Se ignoran al chatear</small></div>
-                            <div class="wf-keys">
-                                <div class="wf-krow"><span>Activar / pausar todo</span><kbd>Home</kbd></div>
-                                <div class="wf-krow"><span>Cambiar enfoque</span><kbd>F2</kbd></div>
-                                <div class="wf-krow"><span>Siguiente punto</span><kbd>End</kbd></div>
-                                <div class="wf-krow"><span>Siguiente aspecto visual</span><kbd>F8</kbd></div>
-                                <div class="wf-krow"><span>Abrir / cerrar consola</span><kbd>F9</kbd></div>
-                                <div class="wf-krow"><span>Cerrar consola</span><kbd>Esc</kbd></div>
-                            </div>
-                        </div>
-
-                        <div class="wf-card">
-                            <div class="wf-clbl"><span>Acciones</span></div>
-                            <div class="wf-grid2">
-                                <button type="button" class="wf-btn" id="wf-btn-center">Centrar menú</button>
-                                <button type="button" class="wf-btn wf-danger" id="wf-btn-reset">Restablecer</button>
-                            </div>
+                        <div class="wf-srow">
+                            <div class="wf-shead"><span>Grosor de línea</span><b id="wf-v-grosor">1.5 px</b></div>
+                            <input type="range" id="wf-r-grosor" min="1.0" max="3.0" step="0.1">
+                            <span class="wf-sdesc">Aplica a anillo, mira, rombo, cruz, marco y borde.</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="wf-foot">
-                <span>Arrastra la barra superior • F8 cambia aspecto</span>
-                <span>© 2026 <a href="${URL_CANAL}" target="_blank" rel="noopener noreferrer">${AUTOR_OFICIAL}</a></span>
+                <span>Hecho por <a href="${URL_CANAL}" target="_blank" rel="noopener noreferrer">${AUTOR_OFICIAL}</a></span>
+                <span>© 2026</span>
             </div>
         `;
         document.body.appendChild(panelEl);
@@ -3150,46 +2608,36 @@
         uiRefs = {
             pillDot: panelEl.querySelector('#wf-pdot'),
             pillTxt: panelEl.querySelector('#wf-ptxt'),
-            hdrAspTxt: panelEl.querySelector('#wf-hdr-asp-txt'),
-            hdrPreTxt: panelEl.querySelector('#wf-hdr-pre-txt'),
             sFoco: panelEl.querySelector('#wf-s-foco'),
             sSec: panelEl.querySelector('#wf-s-sec'),
             sPts: panelEl.querySelector('#wf-s-pts'),
-            masterCard: panelEl.querySelector('#wf-master-card'),
+            hintFoco: panelEl.querySelector('#wf-hint-foco'),
+            hintPunto: panelEl.querySelector('#wf-hint-punto'),
+            hintEstilo: panelEl.querySelector('#wf-hint-estilo'),
+            hintTinte: panelEl.querySelector('#wf-hint-tinte'),
             tabBtns: Array.from(panelEl.querySelectorAll('.wf-tab')),
             tabPanes: Array.from(panelEl.querySelectorAll('.wf-pane')),
             toggles: Array.from(panelEl.querySelectorAll('input[data-toggle]')),
             segs: Array.from(panelEl.querySelectorAll('button[data-seg]')),
             presetBtns: Array.from(panelEl.querySelectorAll('button[data-preset]')),
-            aspectCards: Array.from(panelEl.querySelectorAll('button[data-aspect-pick]')),
-            cycleChips: Array.from(panelEl.querySelectorAll('button[data-cycle-asp]')),
-            cycleCount: panelEl.querySelector('#wf-cycle-cnt'),
             objManualWrap: panelEl.querySelector('#wf-obj-manual'),
             objVal: panelEl.querySelector('#wf-obj-val'),
             rowFijo: panelEl.querySelector('#wf-row-fijo'),
             rowFoco: panelEl.querySelector('#wf-row-foco'),
+            rowRgb: panelEl.querySelector('#wf-row-rgb'),
             rowAlerta: panelEl.querySelector('#wf-row-alerta'),
-            rowAcento: panelEl.querySelector('#wf-row-acento'),
             estelaSub: panelEl.querySelector('#wf-estela-sub'),
-            rowEscAmp: panelEl.querySelector('#wf-row-escamp'),
-            rowGiroVel: panelEl.querySelector('#wf-row-giro'),
             cFijo: panelEl.querySelector('#wf-c-fijo'),
             cOn: panelEl.querySelector('#wf-c-on'),
             cOff: panelEl.querySelector('#wf-c-off'),
             cAlerta: panelEl.querySelector('#wf-c-alerta'),
-            cAcento: panelEl.querySelector('#wf-c-acento'),
             rVel: panelEl.querySelector('#wf-r-vel'), vVel: panelEl.querySelector('#wf-v-vel'),
+            rVelRgb: panelEl.querySelector('#wf-r-rgb'), vVelRgb: panelEl.querySelector('#wf-v-rgb'),
             rOpMin: panelEl.querySelector('#wf-r-opmin'), vOpMin: panelEl.querySelector('#wf-v-opmin'),
-            rEsc: panelEl.querySelector('#wf-r-esc'), vEsc: panelEl.querySelector('#wf-v-esc'),
             rTam: panelEl.querySelector('#wf-r-tam'), vTam: panelEl.querySelector('#wf-v-tam'),
-            rGrosor: panelEl.querySelector('#wf-r-grosor'), vGrosor: panelEl.querySelector('#wf-v-grosor'),
             rOpFrame: panelEl.querySelector('#wf-r-opframe'), vOpFrame: panelEl.querySelector('#wf-v-opframe'),
-            rGiro: panelEl.querySelector('#wf-r-giro'), vGiro: panelEl.querySelector('#wf-v-giro'),
-            rScan: panelEl.querySelector('#wf-r-scan'), vScan: panelEl.querySelector('#wf-v-scan'),
-            rOpMenu: panelEl.querySelector('#wf-r-opmenu'), vOpMenu: panelEl.querySelector('#wf-v-opmenu')
+            rGrosor: panelEl.querySelector('#wf-r-grosor'), vGrosor: panelEl.querySelector('#wf-v-grosor')
         };
-
-        aplicarTemaMenu();
 
         ['mousedown', 'mouseup', 'pointerdown', 'wheel'].forEach((ev) => {
             panelEl.addEventListener(ev, (e) => e.stopPropagation());
@@ -3227,26 +2675,30 @@
         dragHead.addEventListener('pointerup', endDrag);
         dragHead.addEventListener('pointercancel', endDrag);
 
-        // Switches
+        // Interruptores y guardado al soltar sliders/colores
         panelEl.addEventListener('change', (e) => {
             const t = e.target;
-            if (t && t.dataset && t.dataset.toggle) {
+            if (!t) return;
+            if (t.dataset && t.dataset.toggle) {
                 const k = t.dataset.toggle;
                 prefs[k] = Boolean(t.checked);
-                if (k === 'radar' && prefs.radar) prefs.anillo = true;
-                if (k === 'vector' && prefs.vector) prefs.flecha = true;
+                if (k === 'miraGiro' && prefs.miraGiro) prefs.mira = true;
+                if (k === 'pulsoMarco' && prefs.pulsoMarco && !prefs.marco && !prefs.bordeCompleto) prefs.marco = true;
                 if (k === 'pulsoParty' && prefs.pulsoParty) prefs.companeros = true;
                 if (MINIMAP_KEYS.has(k)) prefs.presetActivo = 'custom';
                 guardarPrefs();
-                if (k === 'acentoCustom') {
-                    aplicarTemaMenu();
-                } else {
-                    aplicarCambiosVisuales();
-                    if (k === 'activo') {
-                        mostrarAviso(prefs.activo ? 'Parpadeo: Activado' : 'Parpadeo: Pausado', !prefs.activo);
-                    }
+                aplicarCambiosVisuales();
+                if (k === 'activo') {
+                    mostrarAviso(prefs.activo ? 'Minimapa: Activado' : 'Minimapa: Pausado', !prefs.activo);
                 }
                 actualizarUI();
+                return;
+            }
+            if (t.id === 'wf-r-vel') {
+                sincronizarVarsCSS();
+            }
+            if (t.type === 'range' || t.type === 'color') {
+                guardarPrefs();
             }
         });
 
@@ -3259,103 +2711,52 @@
                 case 'wf-c-on': prefs.colorFocusOn = t.value; sincronizarColoresCache(); lastCssColor = ''; break;
                 case 'wf-c-off': prefs.colorFocusOff = t.value; sincronizarColoresCache(); lastCssColor = ''; break;
                 case 'wf-c-alerta': prefs.colorAlerta = t.value; sincronizarColoresCache(); lastCssColor = ''; break;
-                case 'wf-c-acento':
-                    prefs.colorAcento = t.value;
-                    prefs.acentoCustom = true;
-                    aplicarTemaMenu();
-                    break;
                 case 'wf-r-vel':
                     prefs.velocidad = parseFloat(t.value);
                     prefs.presetActivo = 'custom';
                     uiRefs.vVel.textContent = `${prefs.velocidad.toFixed(2)}×`;
+                    actualizarPresetBtns();
+                    break;
+                case 'wf-r-rgb':
+                    prefs.velocidadRgb = parseFloat(t.value);
+                    uiRefs.vVelRgb.textContent = `${prefs.velocidadRgb.toFixed(1)}×`;
                     break;
                 case 'wf-r-opmin':
                     prefs.opacidadMin = parseFloat(t.value) / 100;
                     prefs.presetActivo = 'custom';
                     uiRefs.vOpMin.textContent = `${Math.round(prefs.opacidadMin * 100)}%`;
-                    break;
-                case 'wf-r-esc':
-                    prefs.escalaAmp = parseFloat(t.value) / 100;
-                    prefs.presetActivo = 'custom';
-                    uiRefs.vEsc.textContent = `${Math.round(prefs.escalaAmp * 100)}%`;
+                    actualizarPresetBtns();
                     break;
                 case 'wf-r-tam':
                     prefs.tamanoAnillo = parseFloat(t.value) / 100;
                     lastBSize = 0;
                     uiRefs.vTam.textContent = `${prefs.tamanoAnillo.toFixed(2)}×`;
                     break;
-                case 'wf-r-grosor':
-                    prefs.grosorLinea = parseFloat(t.value);
-                    sincronizarVarsCSS();
-                    uiRefs.vGrosor.textContent = `${prefs.grosorLinea.toFixed(1)} px`;
-                    break;
                 case 'wf-r-opframe':
                     prefs.opacidadFrame = parseFloat(t.value) / 100;
                     sincronizarVarsCSS();
                     uiRefs.vOpFrame.textContent = `${Math.round(prefs.opacidadFrame * 100)}%`;
                     break;
-                case 'wf-r-giro':
-                    prefs.velocidadGiro = parseFloat(t.value);
+                case 'wf-r-grosor':
+                    prefs.grosorLinea = parseFloat(t.value);
                     sincronizarVarsCSS();
-                    uiRefs.vGiro.textContent = `${prefs.velocidadGiro.toFixed(1)} s`;
-                    break;
-                case 'wf-r-scan':
-                    prefs.velocidadEscaneo = parseFloat(t.value);
-                    sincronizarVarsCSS();
-                    uiRefs.vScan.textContent = `${prefs.velocidadEscaneo.toFixed(1)} s`;
-                    break;
-                case 'wf-r-opmenu':
-                    prefs.opacidadMenu = parseFloat(t.value) / 100;
-                    panelEl.style.opacity = prefs.opacidadMenu >= 0.99 ? '' : prefs.opacidadMenu.toFixed(2);
-                    uiRefs.vOpMenu.textContent = `${Math.round(prefs.opacidadMenu * 100)}%`;
+                    uiRefs.vGrosor.textContent = `${prefs.grosorLinea.toFixed(1)} px`;
                     break;
                 default:
                     return;
             }
-            uiRefs.hdrPreTxt.textContent = PRESET_LABELS[prefs.presetActivo] || 'Manual';
-            guardarPrefs();
         });
 
-        // Clicks (tabs, aspectos, rotación, presets, segmentos, acciones)
+        // Clics (pestañas, perfiles, segmentos, acciones)
         panelEl.addEventListener('click', (e) => {
             e.stopPropagation();
             if (e.target.closest('#wf-mb-cerrar')) {
                 cerrarPanel();
                 return;
             }
-            if (e.target.closest('#wf-hdr-asp') || e.target.closest('#wf-btn-next-aspect')) {
-                ciclarAspecto();
-                return;
-            }
-            if (e.target.closest('#wf-hdr-pre') || e.target.closest('#wf-btn-next-preset')) {
-                ciclarPreset();
-                return;
-            }
             const tabBtn = e.target.closest('.wf-tab');
             if (tabBtn) {
                 renderTab(tabBtn.dataset.tab);
-                return;
-            }
-            const aspBtn = e.target.closest('button[data-aspect-pick]');
-            if (aspBtn) {
-                activarAspecto(aspBtn.dataset.aspectPick, true);
-                return;
-            }
-            const cycleBtn = e.target.closest('button[data-cycle-asp]');
-            if (cycleBtn) {
-                const id = cycleBtn.dataset.cycleAsp;
-                const idx = prefs.aspectosCiclo.indexOf(id);
-                if (idx !== -1) {
-                    if (prefs.aspectosCiclo.length <= 1) {
-                        mostrarAviso('Deja al menos 1 aspecto en rotación', true);
-                        return;
-                    }
-                    prefs.aspectosCiclo.splice(idx, 1);
-                } else {
-                    prefs.aspectosCiclo.push(id);
-                }
-                guardarPrefs();
-                actualizarUI();
                 return;
             }
             const presetBtn = e.target.closest('button[data-preset]');
@@ -3367,8 +2768,7 @@
                     prefs.presetActivo = pid;
                     guardarPrefs();
                     aplicarCambiosVisuales();
-                    aplicarTemaMenu();
-                    mostrarAviso(`Minimapa: ${PRESET_LABELS[pid]}`, false);
+                    mostrarAviso(`Perfil: ${PRESET_LABELS[pid]}`, false);
                     actualizarUI();
                 }
                 return;
@@ -3384,18 +2784,9 @@
                     prefs[k] = v;
                 }
                 if (MINIMAP_KEYS.has(k)) prefs.presetActivo = 'custom';
-                if (k === 'modoPunto') {
-                    ocultarEstela();
-                    dirBaseX = -9999;
-                    dirBaseY = -9999;
-                }
+                if (k === 'modoPunto') ocultarEstela();
                 guardarPrefs();
-                if (k === 'navPos' || k === 'menuTam' || k === 'radioEstilo' || k === 'switchEstilo' || k === 'aspectoSync') {
-                    aplicarTemaMenu();
-                    if (k === 'navPos' || k === 'menuTam') posicionarPanel();
-                } else {
-                    aplicarCambiosVisuales();
-                }
+                aplicarCambiosVisuales();
                 actualizarUI();
                 return;
             }
@@ -3404,26 +2795,25 @@
                 prefs.indicePunto = prefs.indicePunto > 0 ? prefs.indicePunto - 1 : maxIdx;
                 guardarPrefs();
                 ocultarEstela();
-                dirBaseX = -9999;
                 actualizarUI();
             } else if (e.target.closest('#wf-obj-next')) {
                 const maxIdx = Math.max(0, estadoUI.puntosEnFrame - 1);
                 prefs.indicePunto = prefs.indicePunto < maxIdx ? prefs.indicePunto + 1 : 0;
                 guardarPrefs();
                 ocultarEstela();
-                dirBaseX = -9999;
                 actualizarUI();
             } else if (e.target.closest('#wf-btn-center')) {
-                prefs.panelX = 16;
-                prefs.panelY = 58;
+                const w = panelEl.offsetWidth || 376;
+                const h = panelEl.offsetHeight || 420;
+                prefs.panelX = Math.max(8, Math.round((window.innerWidth - w) * 0.5));
+                prefs.panelY = Math.max(20, Math.round((window.innerHeight - h) * 0.5));
                 guardarPrefs();
                 posicionarPanel();
-                mostrarAviso('Consola centrada', false);
+                mostrarAviso('Menú centrado', false);
             } else if (e.target.closest('#wf-btn-reset')) {
                 Object.assign(prefs, crearDefaults());
                 guardarPrefs();
                 aplicarCambiosVisuales();
-                aplicarTemaMenu();
                 posicionarPanel();
                 actualizarUI();
                 mostrarAviso('Ajustes restablecidos', false);
@@ -3447,8 +2837,6 @@
             prefs.indicePunto = sig.idx;
             guardarPrefs();
             ocultarEstela();
-            dirBaseX = -9999;
-            dirBaseY = -9999;
             mostrarAviso(`Objetivo: ${sig.label}`, false);
         }
 
@@ -3485,7 +2873,7 @@
                 prefs.activo = !prefs.activo;
                 guardarPrefs();
                 aplicarCambiosVisuales();
-                mostrarAviso(prefs.activo ? 'Parpadeo: Activado' : 'Parpadeo: Pausado', !prefs.activo);
+                mostrarAviso(prefs.activo ? 'Minimapa: Activado' : 'Minimapa: Pausado', !prefs.activo);
                 if (diagAbierto) actualizarUI();
                 return;
             }
@@ -3509,12 +2897,6 @@
                 return;
             }
 
-            if (e.key === 'F8' || e.code === 'F8') {
-                e.preventDefault();
-                ciclarAspecto();
-                return;
-            }
-
             if (e.key === 'F9' || e.code === 'F9') {
                 e.preventDefault();
                 if (diagAbierto) cerrarPanel();
@@ -3522,7 +2904,7 @@
             }
         }, true);
 
-        mostrarAviso('Minimapa Parpadeo v1.0 — F9 consola · F8 aspecto', false);
+        mostrarAviso('Minimapa Táctico · Hecho por Warfre! (F9)', false);
     }
 
     if (document.readyState === 'loading') {
