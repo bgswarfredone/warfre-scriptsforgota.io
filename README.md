@@ -22,9 +22,9 @@ Animaciones fluidas para el menú principal y sus pestañas, pensadas para corre
 
 ### Minimapa Táctico - [Instalar](https://raw.githubusercontent.com/bgswarfredone/warfre-scriptsforgota.io/main/minimapa-tactico-warfre.user.js)
 Un minimapa más cómodo y con estilo propio para ubicarte mejor mientras juegas.
-- F9: abre o cierra el menú principal.
+- F3: abre o cierra el menú principal.
 - F8: cambia entre los estilos visuales.
-- F2: cambia el modo de enfoque del minimapa.
+- F2: cambia el modo de enfoque (ventana) del minimapa.
 - End: cambia el objetivo que estás siguiendo.
 - Home: activa o desactiva todo el script.
 
@@ -33,7 +33,7 @@ Detalles y efectos personalizados para la tabla de clasificación.
 - F10: abre o cierra el menú de configuración.
 - F9: activa o desactiva el script.
 
-Ojo: si usas Minimapa Táctico y Top 10 Animado al mismo tiempo, ambos traen F9 por defecto (en uno abre el menú y en el otro prende o apaga). Si te chocan, cambia la tecla del Top 10 a otra libre (por ejemplo PageUp o F3) o deja prendido el que más uses. F5 queda libre para recargar la página.
+Todos los atajos están acomodados para que puedas tener los 5 scripts prendidos al mismo tiempo sin que choquen entre sí. F5 queda libre para recargar la página.
 
 ## Cómo instalarlos
 
