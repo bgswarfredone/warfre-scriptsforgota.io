@@ -34,7 +34,7 @@
  *      • Home → Activar / pausar todo
  *      • F2   → Enfoque (Enfocada / Sin foco / Siempre)
  *      • End  → Objetivo (Auto cámara / Todos / Punto 1, 2...)
- *      • F9   → Abrir / cerrar menú
+ *      • F3   → Abrir / cerrar menú
  *      • Esc  → Cerrar menú
  * ============================================================================
  */
@@ -1913,7 +1913,7 @@
             #wf-mb-aviso .wf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wf-acc); }
             #wf-mb-aviso.wf-apagado .wf-dot { background: transparent; border: 1.5px solid var(--wf-tx-dim); }
 
-            /* === PANEL PRINCIPAL F9 === */
+            /* === PANEL PRINCIPAL F3 === */
             #wf-mb-panel, #wf-mb-panel * { box-sizing: border-box; }
             #wf-mb-panel {
                 position: fixed;
@@ -2378,7 +2378,7 @@
         document.body.appendChild(avisoEl);
         avisoTxt = avisoEl.querySelector('#wf-mb-aviso-txt');
 
-        // Menú negro y blanco (F9)
+        // Menú negro y blanco (F3)
         panelEl = document.createElement('div');
         panelEl.id = 'wf-mb-panel';
         panelEl.innerHTML = `
@@ -2897,14 +2897,14 @@
                 return;
             }
 
-            if (e.key === 'F9' || e.code === 'F9') {
+            if (e.key === 'F3' || e.code === 'F3') {
                 e.preventDefault();
                 if (diagAbierto) cerrarPanel();
                 else abrirPanel();
             }
         }, true);
 
-        mostrarAviso('Minimapa Táctico · Hecho por Warfre! (F9)', false);
+        mostrarAviso('Minimapa Táctico · Hecho por Warfre! (F3)', false);
     }
 
     if (document.readyState === 'loading') {
