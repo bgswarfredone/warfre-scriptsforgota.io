@@ -3,21 +3,23 @@
 // @namespace    https://www.youtube.com/@warfrecraft
 // @homepageURL  https://www.youtube.com/@warfrecraft
 // @supportURL   https://www.youtube.com/@warfrecraft
-// @version      5.0
-// @description  HUD táctico horizontal y vertical para Gota.io con alertas progresivas de ping, FPS y capacidad de células, efectos visuales de virus/split/fusión, estadísticas de sesión y menú F6 acelerado por GPU sin impacto en FPS.
+// @version      5.3
+// @description  Barra de estadísticas táctica para Gota.io adaptable a formato horizontal o cuadro, con interfaz renovada, efectos personalizables en F6 (virus, split, fusión y 100% celdas), alertas progresivas y datos extra sin afectar el rendimiento. Atajos: F6 y F7.
 // @author       Warfre!
 // @copyright    2026, Warfre! (México) - Todos los derechos reservados
 // @match        *://*.gota.io/*
 // @icon         https://gota.io/favicon.ico
 // @license      All Rights Reserved
 // @grant        none
+// @run-at       document-idle
+// @noframes
 // @downloadURL  https://raw.githubusercontent.com/bgswarfredone/warfre-scriptsforgota.io/main/hud-tactico-warfre.user.js
 // @updateURL    https://raw.githubusercontent.com/bgswarfredone/warfre-scriptsforgota.io/main/hud-tactico-warfre.user.js
 // ==/UserScript==
 
 /**
  * ============================================================================
- *  ALERTAS HUD — WARFRE! (Edición Oficial)
+ *  HUD TÁCTICO — WARFRE! (Edición Oficial v5.3)
  *  Derechos de Autor (c) 2026 Warfre! — Todos los derechos reservados.
  *  Autor: Warfre! | País: México
  *  Canal Oficial de YouTube: https://www.youtube.com/@warfrecraft
@@ -523,176 +525,328 @@
             color: var(--wf-hud-tema-color, #00f5d4);
         }
 
-        /* Notificación discreta de estado (F7) */
+        /* ====================================================================
+         *  NUEVA ESTÉTICA v5.3 — "PIZARRA NOCTURNA" (UI de ajustes y accesos)
+         * ==================================================================== */
+
+        /* Notificación flotante de estado (F7) */
         #wf-hud-estado {
             position: fixed;
-            bottom: 48px;
+            bottom: 42px;
             left: 50%;
-            transform: translateX(-50%);
+            transform: translate(-50%, 8px);
             display: flex;
             align-items: center;
-            gap: 7px;
-            padding: 5px 13px;
-            background: rgba(16, 16, 22, 0.88);
-            border: 1px solid rgba(255, 255, 255, 0.20);
-            border-radius: 20px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-            color: #f8fafc;
-            font-family: 'Segoe UI', Arial, sans-serif;
+            gap: 9px;
+            padding: 8px 16px;
+            background: rgba(18, 21, 31, 0.90);
+            backdrop-filter: blur(14px) saturate(135%);
+            -webkit-backdrop-filter: blur(14px) saturate(135%);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 99px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            color: #f1f5f9;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 600;
+            letter-spacing: 0.15px;
             pointer-events: none;
             user-select: none;
             opacity: 0;
             visibility: hidden;
-            transition: opacity 0.18s ease, visibility 0.18s ease;
+            transition: opacity 0.20s ease, transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.20s ease;
             z-index: 999997;
         }
         #wf-hud-estado.wf-visible {
             opacity: 1;
             visibility: visible;
+            transform: translate(-50%, 0);
         }
         #wf-hud-estado .wf-punto {
-            width: 7px;
-            height: 7px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
-            background: #00f59b;
-            box-shadow: 0 0 6px #00f59b;
+            background: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+            flex-shrink: 0;
         }
         #wf-hud-estado.wf-apagado .wf-punto {
-            background: #ff5c77;
-            box-shadow: 0 0 6px #ff5c77;
+            background: #fb7185;
+            box-shadow: 0 0 10px rgba(251, 113, 133, 0.85);
         }
 
-        /* Botón de acceso en el menú principal */
+        /* Botón de acceso en el menú principal (#main-center) */
         html[data-wf-hud-activo="0"] #wf-hud-btn-abrir {
             display: none !important;
         }
         #wf-hud-btn-abrir {
-            display: block;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
             width: calc(100% - 16px);
-            margin: 6px auto 2px auto;
-            padding: 6px 10px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #f8fafc;
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            border-radius: 8px;
-            font-family: inherit;
+            margin: 8px auto 3px auto;
+            padding: 8px 12px;
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.14) 0%, rgba(129, 140, 248, 0.10) 100%);
+            color: #f1f5f9;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            border-radius: 10px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 600;
+            letter-spacing: 0.1px;
             cursor: pointer;
-            transition: background 0.15s ease, border-color 0.15s ease;
+            transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
         }
         #wf-hud-btn-abrir:hover {
-            background: rgba(255, 255, 255, 0.16);
-            border-color: rgba(255, 255, 255, 0.5);
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.24) 0%, rgba(129, 140, 248, 0.20) 100%);
+            border-color: rgba(147, 197, 253, 0.55);
+            transform: translateY(-1px);
+        }
+        #wf-hud-btn-abrir .wf-btn-izq {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        #wf-hud-btn-abrir svg {
+            color: #93c5fd;
+            flex-shrink: 0;
+        }
+        #wf-hud-btn-abrir .wf-btn-keycap {
+            padding: 1.5px 6px;
+            border-radius: 5px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #cbd5e1;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
         }
 
-        /* === MENÚ F6: CONSOLA PANORÁMICA DE 2 COLUMNAS === */
+        /* === PANEL PRINCIPAL F6: CONSOLA BENTO DE PESTAÑAS SUPERIORES === */
         #wf-hud-panel {
             position: fixed;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 590px;
-            max-width: 95vw;
-            background: rgba(13, 15, 22, 0.94);
-            backdrop-filter: blur(14px) saturate(140%);
-            -webkit-backdrop-filter: blur(14px) saturate(140%);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 16px;
-            box-shadow: 0 22px 55px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-            color: #f8fafc;
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            width: 540px;
+            max-width: 94vw;
+            max-height: 92vh;
+            overflow-y: auto;
+            background: linear-gradient(168deg, rgba(22, 26, 38, 0.94) 0%, rgba(14, 16, 25, 0.97) 100%);
+            backdrop-filter: blur(18px) saturate(140%);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            border-radius: 20px;
+            box-shadow: 0 28px 65px rgba(0, 0, 0, 0.72),
+                        0 0 0 1px rgba(15, 23, 42, 0.4),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.11);
+            color: #f1f5f9;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
             font-size: 12.5px;
+            font-variant-numeric: tabular-nums;
             z-index: 999999;
             display: none;
-            overflow: hidden;
             user-select: none;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+        }
+        #wf-hud-panel *,
+        #wf-hud-panel *::before,
+        #wf-hud-panel *::after {
+            box-sizing: border-box;
+        }
+        #wf-hud-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        #wf-hud-panel::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 99px;
         }
 
-        /* Cabecera superior */
+        /* Cabecera editorial */
         #wf-hud-panel .wf-cabecera {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 12px 16px;
-            background: linear-gradient(90deg, rgba(0, 245, 212, 0.10) 0%, rgba(255, 255, 255, 0.02) 100%);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+            padding: 15px 18px 13px 18px;
+            background: linear-gradient(180deg, rgba(96, 165, 250, 0.08) 0%, rgba(255, 255, 255, 0) 100%);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
         }
         #wf-hud-panel .wf-marca {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 11px;
+        }
+        #wf-hud-panel .wf-emblema {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.24) 0%, rgba(129, 140, 248, 0.18) 100%);
+            border: 1px solid rgba(147, 197, 253, 0.34);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            color: #93c5fd;
+            flex-shrink: 0;
+        }
+        #wf-hud-panel .wf-titulo-grupo {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            line-height: 1.2;
+        }
+        #wf-hud-panel .wf-titulo-linea {
+            display: flex;
+            align-items: center;
+            gap: 7px;
         }
         #wf-hud-panel .wf-titulo {
-            font-weight: 800;
-            font-size: 14px;
-            letter-spacing: 0.3px;
-            color: #ffffff;
-        }
-        #wf-hud-panel .wf-insignia {
-            padding: 2px 7px;
-            border-radius: 99px;
-            background: rgba(0, 245, 212, 0.16);
-            border: 1px solid rgba(0, 245, 212, 0.42);
-            color: #00f5d4;
-            font-size: 10.5px;
             font-weight: 700;
+            font-size: 14.5px;
+            letter-spacing: -0.15px;
+            color: #f8fafc;
+        }
+        #wf-hud-panel .wf-version {
+            padding: 1.5px 6px;
+            border-radius: 99px;
+            background: rgba(96, 165, 250, 0.14);
+            border: 1px solid rgba(147, 197, 253, 0.28);
+            color: #bfdbfe;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+        #wf-hud-panel .wf-subtitulo {
+            font-size: 11px;
+            color: #94a3b8;
+            font-weight: 500;
         }
         #wf-hud-panel .wf-atajos-top {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
+        }
+        #wf-hud-panel .wf-kbd-grupo {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            color: #94a3b8;
+            font-weight: 500;
         }
         #wf-hud-panel .wf-kbd {
             padding: 2px 6px;
-            border-radius: 5px;
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #cbd5e1;
-            font-size: 10.5px;
-            font-weight: 600;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
         }
         #wf-hud-panel .wf-cerrar {
-            width: 26px;
-            height: 26px;
+            width: 28px;
+            height: 28px;
+            margin-left: 4px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 7px;
-            color: #cbd5e1;
-            font-size: 13px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 50%;
+            color: #94a3b8;
+            font-size: 12px;
             cursor: pointer;
-            transition: background 0.15s ease, color 0.15s ease;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
         #wf-hud-panel .wf-cerrar:hover {
-            background: rgba(255, 68, 92, 0.25);
-            border-color: rgba(255, 68, 92, 0.5);
+            background: rgba(251, 113, 133, 0.20);
+            border-color: rgba(251, 113, 133, 0.45);
             color: #ffffff;
         }
 
-        /* Franja superior fija: Vista previa (horizontal y cuadro) + disparadores */
+        /* Escenario de vista previa en vivo */
         #wf-hud-panel .wf-monitor-zona {
-            padding: 10px 16px 11px 16px;
-            background: rgba(8, 10, 15, 0.65);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+            padding: 13px 18px 11px 18px;
+            background: rgba(9, 11, 17, 0.46);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        #wf-hud-panel .wf-monitor-top {
             display: flex;
-            flex-direction: column;
+            justify-content: space-between;
             align-items: center;
+            margin-bottom: 9px;
+        }
+        #wf-hud-panel .wf-monitor-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.9px;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+        #wf-hud-panel .wf-live-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #60a5fa;
+            box-shadow: 0 0 8px rgba(96, 165, 250, 0.85);
+        }
+        #wf-hud-panel .wf-seg-control {
+            display: inline-flex;
+            padding: 2px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        #wf-hud-panel .wf-seg-forma {
+            padding: 3px 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 10.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+        #wf-hud-panel .wf-seg-forma:hover {
+            color: #e2e8f0;
+        }
+        #wf-hud-panel .wf-seg-forma.wf-activa {
+            background: rgba(96, 165, 250, 0.22);
+            color: #f8fafc;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+        #wf-hud-panel .wf-monitor-stage {
+            min-height: 72px;
+            padding: 12px 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            background-color: #0b0d14;
+            background-image: radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px);
+            background-size: 16px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.50);
         }
         #wf-hud-panel .wf-hud-preview {
-            margin: 0 auto 8px auto;
-            padding: 7px 14px;
+            margin: 0 auto;
+            padding: 7px 13px;
             border-radius: 99px;
-            border: 1px solid rgba(255, 255, 255, 0.20);
-            background: rgba(14, 15, 21, 0.90);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(16, 19, 28, 0.90);
             text-align: center;
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
-            color: #f8fafc;
+            color: #f1f5f9;
             white-space: nowrap;
             max-width: 100%;
         }
@@ -700,158 +854,108 @@
             border-radius: 12px;
             padding: 8px 14px;
             text-align: left;
-            line-height: 1.38;
-            min-width: 135px;
+            line-height: 1.42;
+            min-width: 138px;
         }
         #wf-hud-panel .wf-preview-sep {
-            opacity: 0.35;
+            opacity: 0.30;
             margin: 0 6px;
         }
         #wf-hud-panel .wf-preview-extras-box {
             margin-top: 4px;
             padding-top: 4px;
-            border-top: 1px solid rgba(255, 255, 255, 0.20);
+            border-top: 1px solid rgba(255, 255, 255, 0.18);
         }
+
+        /* Tira de disparadores de prueba */
         #wf-hud-panel .wf-pruebas {
             display: flex;
             flex-wrap: wrap;
             justify-content: center;
-            gap: 4px;
+            gap: 5px;
         }
         #wf-hud-panel .wf-btn-mini {
-            padding: 3.5px 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8.5px;
             border-radius: 99px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: rgba(255, 255, 255, 0.035);
             color: #cbd5e1;
             font-size: 10.5px;
             font-weight: 600;
             cursor: pointer;
-            transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
         }
-        #wf-hud-panel .wf-btn-mini:hover,
-        #wf-hud-panel .wf-btn-mini.wf-activo {
-            background: rgba(0, 245, 212, 0.20);
-            border-color: rgba(0, 245, 212, 0.52);
+        #wf-hud-panel .wf-btn-mini:hover {
+            background: rgba(255, 255, 255, 0.09);
+            border-color: rgba(255, 255, 255, 0.18);
             color: #ffffff;
         }
-        #wf-hud-panel .wf-btn-forma {
-            border-color: rgba(56, 189, 248, 0.35);
-            color: #7dd3fc;
+        #wf-hud-panel .wf-btn-mini.wf-activo {
+            background: rgba(96, 165, 250, 0.18);
+            border-color: rgba(147, 197, 253, 0.48);
+            color: #f8fafc;
+        }
+        #wf-hud-panel .wf-chip-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
         }
 
-        /* Cuerpo dividido: Barra lateral izquierda + Contenido derecho */
-        #wf-hud-panel .wf-cuerpo {
-            display: flex;
-            min-height: 235px;
-        }
-        #wf-hud-panel .wf-sidebar {
-            width: 158px;
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 12px 10px;
-            background: rgba(255, 255, 255, 0.025);
-            border-right: 1px solid rgba(255, 255, 255, 0.09);
+        /* Navegación superior por pestañas segmentadas */
+        #wf-hud-panel .wf-nav-wrap {
+            padding: 13px 18px 0 18px;
         }
         #wf-hud-panel .wf-tabs {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            padding: 4px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.07);
         }
         #wf-hud-panel .wf-tab {
             display: flex;
             align-items: center;
-            gap: 8px;
-            width: 100%;
+            justify-content: center;
+            gap: 7px;
             padding: 8px 10px;
             border: 1px solid transparent;
             border-radius: 9px;
             background: transparent;
             color: #94a3b8;
             font-size: 12px;
-            font-weight: 700;
-            text-align: left;
+            font-weight: 600;
             cursor: pointer;
-            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
         }
         #wf-hud-panel .wf-tab:hover {
-            background: rgba(255, 255, 255, 0.06);
-            color: #f8fafc;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.04);
         }
         #wf-hud-panel .wf-tab.wf-tab-activa {
-            background: rgba(0, 245, 212, 0.16);
-            border-color: rgba(0, 245, 212, 0.42);
-            color: #ffffff;
+            background: rgba(96, 165, 250, 0.14);
+            border-color: rgba(147, 197, 253, 0.30);
+            color: #f8fafc;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
         }
         #wf-hud-panel .wf-tab-icono {
-            font-size: 13px;
-            color: #00f5d4;
-            width: 16px;
-            text-align: center;
+            font-size: 12px;
+            color: #93c5fd;
+            opacity: 0.78;
+        }
+        #wf-hud-panel .wf-tab.wf-tab-activa .wf-tab-icono {
+            opacity: 1;
         }
 
-        /* Bloque lateral de acciones y autoría */
-        #wf-hud-panel .wf-sidebar-pie {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-        }
-        #wf-hud-panel .wf-botones {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-        #wf-hud-panel .wf-btn {
-            width: 100%;
-            padding: 6.5px 8px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(255, 255, 255, 0.06);
-            color: #e2e8f0;
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.15s ease, border-color 0.15s ease;
-        }
-        #wf-hud-panel .wf-btn:hover {
-            background: rgba(255, 255, 255, 0.15);
-            color: #ffffff;
-        }
-        #wf-hud-panel .wf-btn-principal {
-            background: rgba(0, 245, 212, 0.22);
-            border-color: rgba(0, 245, 212, 0.55);
-            color: #ffffff;
-        }
-        #wf-hud-panel .wf-btn-principal:hover {
-            background: rgba(0, 245, 212, 0.34);
-        }
-        #wf-hud-panel .wf-autor-caja {
-            text-align: center;
-            font-size: 10.5px;
-            line-height: 1.35;
-            color: rgba(255, 255, 255, 0.52);
-            padding-top: 3px;
-        }
-        #wf-hud-panel .wf-autor-caja a {
-            color: #00f5d4;
-            text-decoration: none;
-            font-weight: 700;
-        }
-        #wf-hud-panel .wf-autor-caja a:hover {
-            text-decoration: underline;
-        }
-
-        /* Panel derecho de opciones */
-        #wf-hud-panel .wf-contenido-der {
-            flex: 1;
-            padding: 12px 14px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+        /* Cuerpo de secciones */
+        #wf-hud-panel .wf-contenido {
+            padding: 13px 18px 14px 18px;
+            min-height: 200px;
         }
         #wf-hud-panel .wf-seccion {
             display: none;
@@ -859,91 +963,366 @@
         #wf-hud-panel .wf-seccion.wf-seccion-activa {
             display: block;
         }
+
+        /* Tarjetas Bento */
+        #wf-hud-panel .wf-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 9px;
+            margin-bottom: 9px;
+        }
+        #wf-hud-panel .wf-grid-2:last-child {
+            margin-bottom: 0;
+        }
         #wf-hud-panel .wf-tarjeta {
-            padding: 9px 11px;
-            margin-bottom: 8px;
-            background: rgba(255, 255, 255, 0.035);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 10px;
+            padding: 11px 13px;
+            margin-bottom: 9px;
+            background: rgba(255, 255, 255, 0.032);
+            border: 1px solid rgba(255, 255, 255, 0.075);
+            border-radius: 13px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        }
+        #wf-hud-panel .wf-grid-2 .wf-tarjeta {
+            margin-bottom: 0;
         }
         #wf-hud-panel .wf-tarjeta:last-child {
             margin-bottom: 0;
+        }
+        #wf-hud-panel .wf-card-mini {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 10px 12px;
+        }
+        #wf-hud-panel .wf-card-titulo {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #cbd5e1;
         }
         #wf-hud-panel .wf-fila {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
         }
         #wf-hud-panel .wf-fila + .wf-fila {
-            margin-top: 7px;
-            padding-top: 7px;
+            margin-top: 9px;
+            padding-top: 9px;
             border-top: 1px solid rgba(255, 255, 255, 0.06);
         }
-        #wf-hud-panel .wf-grupo-check {
+        #wf-hud-panel .wf-fila-izq {
             display: flex;
             align-items: center;
-            gap: 7px;
-            cursor: pointer;
+            gap: 10px;
+            min-width: 0;
         }
-        #wf-hud-panel .wf-etiqueta-doble {
+        #wf-hud-panel .wf-texto-click {
             display: flex;
             flex-direction: column;
+            gap: 1px;
             line-height: 1.25;
+            font-size: 12.2px;
+            font-weight: 500;
+            color: #e2e8f0;
+            cursor: pointer;
         }
         #wf-hud-panel .wf-subtexto {
             font-size: 10.5px;
-            color: rgba(255, 255, 255, 0.50);
+            color: #64748b;
+            font-weight: 500;
+        }
+        #wf-hud-panel .wf-tag-dato {
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            color: #93c5fd;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
         }
         #wf-hud-panel .wf-controles-der {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 7px;
+            flex-shrink: 0;
         }
-        #wf-hud-panel input[type="checkbox"] {
-            accent-color: #00f5d4;
-            width: 14.5px;
-            height: 14.5px;
-            cursor: pointer;
+        #wf-hud-panel .wf-alert-card:has(input[type="checkbox"]:not(:checked)) .wf-ctrl-dim {
+            opacity: 0.42;
+            transition: opacity 0.16s ease;
+        }
+        #wf-hud-panel .wf-ctrl-dim {
+            transition: opacity 0.16s ease;
+        }
+
+        /* Agrupador de input numérico + unidad */
+        #wf-hud-panel .wf-num-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px 2px 4px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+        }
+        #wf-hud-panel .wf-num-chip:focus-within {
+            border-color: rgba(147, 197, 253, 0.52);
+        }
+        #wf-hud-panel .wf-unidad {
+            font-size: 10px;
+            font-weight: 600;
+            color: #64748b;
         }
         #wf-hud-panel input[type="number"] {
-            width: 50px;
-            padding: 3px 4px;
-            background: rgba(255, 255, 255, 0.09);
-            color: #f8fafc;
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            border-radius: 6px;
-            font-size: 11.5px;
-            text-align: center;
-            outline: none;
-        }
-        #wf-hud-panel input[type="color"] {
-            width: 26px;
-            height: 22px;
-            padding: 0;
-            border: 1px solid rgba(255, 255, 255, 0.30);
-            border-radius: 6px;
+            width: 36px;
+            padding: 3px 2px;
             background: transparent;
-            cursor: pointer;
-        }
-        #wf-hud-panel input[type="range"] {
-            width: 135px;
-            accent-color: #00f5d4;
-            cursor: pointer;
-        }
-        #wf-hud-panel select {
-            background: rgba(255, 255, 255, 0.09);
             color: #f8fafc;
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            border-radius: 6px;
-            padding: 4px 8px;
+            border: none;
+            font-family: inherit;
             font-size: 11.5px;
+            font-weight: 700;
+            text-align: right;
+            outline: none;
+            -moz-appearance: textfield;
+        }
+        #wf-hud-panel input[type="number"]::-webkit-outer-spin-button,
+        #wf-hud-panel input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        /* Select minimalista */
+        #wf-hud-panel select {
+            width: 100%;
+            appearance: none;
+            -webkit-appearance: none;
+            background-color: rgba(15, 23, 42, 0.55);
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+            background-repeat: no-repeat;
+            background-position: right 9px center;
+            color: #f1f5f9;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 6px 28px 6px 10px;
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
             cursor: pointer;
             outline: none;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        #wf-hud-panel select:hover,
+        #wf-hud-panel select:focus {
+            border-color: rgba(147, 197, 253, 0.48);
+            background-color: rgba(20, 29, 49, 0.72);
+        }
+        #wf-hud-panel select.wf-select-auto {
+            width: 195px;
         }
         #wf-hud-panel select option {
-            background: #13151e;
+            background: #141824;
+            color: #f1f5f9;
+        }
+
+        /* Interruptor pill moderno */
+        #wf-hud-panel .wf-switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 19px;
+            flex-shrink: 0;
+        }
+        #wf-hud-panel .wf-switch input[type="checkbox"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        #wf-hud-panel .wf-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            border-radius: 99px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        #wf-hud-panel .wf-slider::before {
+            content: "";
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            left: 2px;
+            top: 2px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+        }
+        #wf-hud-panel .wf-switch input[type="checkbox"]:checked + .wf-slider {
+            background: linear-gradient(135deg, #60a5fa 0%, #818cf8 100%);
+            border-color: rgba(191, 219, 254, 0.45);
+        }
+        #wf-hud-panel .wf-switch input[type="checkbox"]:checked + .wf-slider::before {
+            transform: translateX(15px);
+            background: #ffffff;
+        }
+        #wf-hud-panel .wf-switch input[type="checkbox"]:focus-visible + .wf-slider {
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.55);
+        }
+
+        /* Selector de color circular */
+        #wf-hud-panel input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            border-radius: 50%;
+            background: transparent;
+            cursor: pointer;
+            overflow: hidden;
+            flex-shrink: 0;
+            transition: transform 0.14s ease, border-color 0.14s ease;
+        }
+        #wf-hud-panel input[type="color"]:hover {
+            transform: scale(1.08);
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        #wf-hud-panel input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        #wf-hud-panel input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 50%;
+        }
+        #wf-hud-panel input[type="color"]::-moz-color-swatch {
+            border: none;
+            border-radius: 50%;
+        }
+
+        /* Slider de intensidad */
+        #wf-hud-panel .wf-rango-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 9px;
+        }
+        #wf-hud-panel .wf-rango-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #wf-hud-panel .wf-badge-pct {
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(96, 165, 250, 0.16);
+            border: 1px solid rgba(147, 197, 253, 0.30);
+            color: #bfdbfe;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        #wf-hud-panel .wf-rango-ext {
+            font-size: 10px;
+            color: #64748b;
+            font-weight: 600;
+        }
+        #wf-hud-panel input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1;
+            height: 6px;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #60a5fa 0%, #818cf8 var(--wf-rng-pct, 38.5%), rgba(255, 255, 255, 0.12) var(--wf-rng-pct, 38.5%));
+            cursor: pointer;
+            outline: none;
+        }
+        #wf-hud-panel input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2.5px solid #60a5fa;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+        #wf-hud-panel input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        #wf-hud-panel input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 99px;
+            background: transparent;
+        }
+        #wf-hud-panel input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2.5px solid #60a5fa;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+        }
+
+        /* Pie unificado */
+        #wf-hud-panel .wf-pie {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 18px 14px 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            background: rgba(10, 12, 19, 0.42);
+        }
+        #wf-hud-panel .wf-autor-caja {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 500;
+        }
+        #wf-hud-panel .wf-autor-caja a {
+            color: #93c5fd;
+            text-decoration: none;
+            font-weight: 700;
+        }
+        #wf-hud-panel .wf-autor-caja a:hover {
+            text-decoration: underline;
+        }
+        #wf-hud-panel .wf-botones {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        #wf-hud-panel .wf-btn {
+            padding: 6.5px 13px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        #wf-hud-panel .wf-btn:hover {
+            background: rgba(255, 255, 255, 0.11);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+        #wf-hud-panel .wf-btn-principal {
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.28) 0%, rgba(129, 140, 248, 0.26) 100%);
+            border-color: rgba(147, 197, 253, 0.48);
             color: #f8fafc;
+            font-weight: 700;
+        }
+        #wf-hud-panel .wf-btn-principal:hover {
+            background: linear-gradient(135deg, rgba(96, 165, 250, 0.40) 0%, rgba(129, 140, 248, 0.38) 100%);
+            border-color: rgba(191, 219, 254, 0.72);
         }
     `;
 
@@ -961,7 +1340,7 @@
     let temporizadorEstado = null;
 
     function mostrarAvisoEstado(estaActivo) {
-        textoEstado.textContent = estaActivo ? 'Alertas HUD: Activado' : 'Alertas HUD: Desactivado';
+        textoEstado.textContent = estaActivo ? 'HUD Táctico: Activado' : 'HUD Táctico: Desactivado';
         avisoEstado.classList.toggle('wf-apagado', !estaActivo);
         avisoEstado.classList.add('wf-visible');
 
@@ -971,223 +1350,312 @@
         }, 1600);
     }
 
+    const SVG_ICONO_HUD = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>`;
+
+    const pctInicialSlider = ((config.intensidad - 0.5) / 1.3) * 100;
+
     const panel = document.createElement('div');
     panel.id = 'wf-hud-panel';
     panel.innerHTML = `
         <div class="wf-cabecera">
             <div class="wf-marca">
-                <span class="wf-titulo">⚡ Alertas HUD</span>
-                <span class="wf-insignia">v5.2 • Oficial</span>
+                <div class="wf-emblema">${SVG_ICONO_HUD}</div>
+                <div class="wf-titulo-grupo">
+                    <div class="wf-titulo-linea">
+                        <span class="wf-titulo">HUD Táctico</span>
+                        <span class="wf-version">v5.3</span>
+                    </div>
+                    <span class="wf-subtitulo">Warfre! • Estadísticas en tiempo real</span>
+                </div>
             </div>
             <div class="wf-atajos-top">
-                <span class="wf-kbd">F7 Activar</span>
-                <span class="wf-kbd">F6 Menú</span>
+                <span class="wf-kbd-grupo"><span class="wf-kbd">F7</span> On/Off</span>
+                <span class="wf-kbd-grupo"><span class="wf-kbd">F6</span> Menú</span>
                 <button type="button" class="wf-cerrar" id="wf-hud-cerrar" title="Cerrar (F6)">✕</button>
             </div>
         </div>
 
         <div class="wf-monitor-zona">
-            <div class="wf-hud-preview" id="wf-hud-preview"></div>
+            <div class="wf-monitor-top">
+                <span class="wf-monitor-label"><span class="wf-live-dot"></span>Vista previa en vivo</span>
+                <div class="wf-seg-control" role="group" aria-label="Formato de vista previa">
+                    <button type="button" class="wf-seg-forma wf-activa" data-forma="horizontal">Horizontal</button>
+                    <button type="button" class="wf-seg-forma" data-forma="cuadro">Cuadro</button>
+                </div>
+            </div>
+            <div class="wf-monitor-stage">
+                <div class="wf-hud-preview" id="wf-hud-preview"></div>
+            </div>
             <div class="wf-pruebas">
-                <button type="button" class="wf-btn-mini" data-prueba="virus">Virus</button>
-                <button type="button" class="wf-btn-mini" data-prueba="division">Split</button>
-                <button type="button" class="wf-btn-mini" data-prueba="fusion">Fusión</button>
-                <button type="button" class="wf-btn-mini" data-prueba="amarillo">Amarillo</button>
-                <button type="button" class="wf-btn-mini" data-prueba="rojo">Rojo</button>
-                <button type="button" class="wf-btn-mini" data-prueba="maximo">100% Máx</button>
-                <button type="button" class="wf-btn-mini" data-prueba="ping">Ping</button>
-                <button type="button" class="wf-btn-mini" data-prueba="fps">FPS</button>
                 <button type="button" class="wf-btn-mini wf-activo" data-prueba="">Normal</button>
-                <button type="button" class="wf-btn-mini wf-btn-forma" id="wf-btn-forma-preview" title="Alternar vista Horizontal / Cuadro">Vista: Horizontal</button>
+                <button type="button" class="wf-btn-mini" data-prueba="virus"><span class="wf-chip-dot" style="background:var(--wf-hud-virus)"></span>Virus</button>
+                <button type="button" class="wf-btn-mini" data-prueba="division"><span class="wf-chip-dot" style="background:var(--wf-hud-tema-color)"></span>Split</button>
+                <button type="button" class="wf-btn-mini" data-prueba="fusion"><span class="wf-chip-dot" style="background:var(--wf-hud-fusion)"></span>Fusión</button>
+                <button type="button" class="wf-btn-mini" data-prueba="amarillo"><span class="wf-chip-dot" style="background:var(--wf-hud-amarillo)"></span>Amarillo</button>
+                <button type="button" class="wf-btn-mini" data-prueba="rojo"><span class="wf-chip-dot" style="background:var(--wf-hud-rojo)"></span>Rojo</button>
+                <button type="button" class="wf-btn-mini" data-prueba="maximo"><span class="wf-chip-dot" style="background:var(--wf-hud-rojo)"></span>100% Máx</button>
+                <button type="button" class="wf-btn-mini" data-prueba="ping"><span class="wf-chip-dot" style="background:var(--wf-hud-ping)"></span>Ping</button>
+                <button type="button" class="wf-btn-mini" data-prueba="fps"><span class="wf-chip-dot" style="background:var(--wf-hud-fps)"></span>FPS</button>
             </div>
         </div>
 
-        <div class="wf-cuerpo">
-            <aside class="wf-sidebar">
-                <nav class="wf-tabs">
-                    <button type="button" class="wf-tab wf-tab-activa" data-tab="efectos">
-                        <span class="wf-tab-icono">✦</span>
-                        <span>Efectos</span>
-                    </button>
-                    <button type="button" class="wf-tab" data-tab="alertas">
-                        <span class="wf-tab-icono">◈</span>
-                        <span>Alertas</span>
-                    </button>
-                    <button type="button" class="wf-tab" data-tab="estilo">
-                        <span class="wf-tab-icono">❖</span>
-                        <span>Estilo y Datos</span>
-                    </button>
-                </nav>
+        <div class="wf-nav-wrap">
+            <nav class="wf-tabs">
+                <button type="button" class="wf-tab wf-tab-activa" data-tab="efectos">
+                    <span class="wf-tab-icono">✦</span>
+                    <span>Efectos</span>
+                </button>
+                <button type="button" class="wf-tab" data-tab="alertas">
+                    <span class="wf-tab-icono">◈</span>
+                    <span>Alertas</span>
+                </button>
+                <button type="button" class="wf-tab" data-tab="estilo">
+                    <span class="wf-tab-icono">❖</span>
+                    <span>Estilo y Datos</span>
+                </button>
+            </nav>
+        </div>
 
-                <div class="wf-sidebar-pie">
-                    <div class="wf-botones">
-                        <button type="button" class="wf-btn wf-btn-principal" id="wf-hud-listo">Listo [F6]</button>
-                        <button type="button" class="wf-btn" id="wf-hud-restaurar">Restaurar</button>
+        <div class="wf-contenido">
+            <!-- PESTAÑA 1: EFECTOS -->
+            <div class="wf-seccion wf-seccion-activa" data-seccion="efectos">
+                <div class="wf-grid-2">
+                    <div class="wf-tarjeta wf-card-mini">
+                        <label class="wf-card-titulo" for="wf-sel-ef-virus">Al comer virus</label>
+                        <select id="wf-sel-ef-virus">
+                            <option value="golpe">Golpe sísmico</option>
+                            <option value="onda">Onda expansiva</option>
+                            <option value="glitch">Cortocircuito Glitch</option>
+                            <option value="destello">Solo destello limpio</option>
+                        </select>
                     </div>
-                    <div class="wf-autor-caja">
-                        © 2026 <a id="wf-hud-credito-link" href="${URL_CANAL}" target="_blank" rel="noopener noreferrer">${AUTOR_OFICIAL}</a><br>
-                        México • Todos los derechos
+                    <div class="wf-tarjeta wf-card-mini">
+                        <label class="wf-card-titulo" for="wf-sel-ef-division">Al dividir (Split)</label>
+                        <select id="wf-sel-ef-division">
+                            <option value="pulso">Pulso rápido</option>
+                            <option value="barrido">Barrido de luz</option>
+                            <option value="rebote">Rebote elástico</option>
+                            <option value="ninguno">Ninguno</option>
+                        </select>
                     </div>
-                </div>
-            </aside>
-
-            <div class="wf-contenido-der">
-                <!-- PESTAÑA 1: EFECTOS -->
-                <div class="wf-seccion wf-seccion-activa" data-seccion="efectos">
-                    <div class="wf-tarjeta">
-                        <div class="wf-fila">
-                            <span>Al comer virus</span>
-                            <select id="wf-sel-ef-virus">
-                                <option value="golpe">Golpe sísmico</option>
-                                <option value="onda">Onda expansiva</option>
-                                <option value="glitch">Cortocircuito Glitch</option>
-                                <option value="destello">Solo destello limpio</option>
-                            </select>
-                        </div>
-                        <div class="wf-fila">
-                            <span>Al dividir (Split)</span>
-                            <select id="wf-sel-ef-division">
-                                <option value="pulso">Pulso rápido</option>
-                                <option value="barrido">Barrido de luz</option>
-                                <option value="rebote">Rebote elástico</option>
-                                <option value="ninguno">Ninguno</option>
-                            </select>
-                        </div>
-                        <div class="wf-fila">
-                            <span>Al 100% de piezas</span>
-                            <select id="wf-sel-ef-maximo">
-                                <option value="latido">Latido cardíaco</option>
-                                <option value="respiracion">Brillo respiratorio</option>
-                                <option value="parpadeo">Parpadeo rápido</option>
-                            </select>
-                        </div>
-                        <div class="wf-fila">
-                            <span>Al fusionar (1/max)</span>
-                            <select id="wf-sel-ef-fusion">
-                                <option value="destello">Destello suave</option>
-                                <option value="onda">Onda de cierre</option>
-                                <option value="barrido">Barrido limpio</option>
-                            </select>
-                        </div>
+                    <div class="wf-tarjeta wf-card-mini">
+                        <label class="wf-card-titulo" for="wf-sel-ef-maximo">Al 100% de piezas</label>
+                        <select id="wf-sel-ef-maximo">
+                            <option value="latido">Latido cardíaco</option>
+                            <option value="respiracion">Brillo respiratorio</option>
+                            <option value="parpadeo">Parpadeo rápido</option>
+                        </select>
                     </div>
-
-                    <div class="wf-tarjeta">
-                        <div class="wf-fila">
-                            <span>Fuerza de animación: <b id="wf-texto-intensidad">${Math.round(config.intensidad * 100)}%</b></span>
-                            <input type="range" id="wf-rango-intensidad" min="0.5" max="1.8" step="0.1" value="${config.intensidad}">
-                        </div>
+                    <div class="wf-tarjeta wf-card-mini">
+                        <label class="wf-card-titulo" for="wf-sel-ef-fusion">Al fusionar (1/max)</label>
+                        <select id="wf-sel-ef-fusion">
+                            <option value="destello">Destello suave</option>
+                            <option value="onda">Onda de cierre</option>
+                            <option value="barrido">Barrido limpio</option>
+                        </select>
                     </div>
                 </div>
 
-                <!-- PESTAÑA 2: ALERTAS -->
-                <div class="wf-seccion" data-seccion="alertas">
-                    <div class="wf-tarjeta">
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                <div class="wf-tarjeta">
+                    <div class="wf-rango-top">
+                        <label class="wf-card-titulo" for="wf-rango-intensidad">Fuerza de animación</label>
+                        <span class="wf-badge-pct" id="wf-texto-intensidad">${Math.round(config.intensidad * 100)}%</span>
+                    </div>
+                    <div class="wf-rango-wrap">
+                        <span class="wf-rango-ext">50%</span>
+                        <input type="range" id="wf-rango-intensidad" min="0.5" max="1.8" step="0.1" value="${config.intensidad}" style="--wf-rng-pct:${pctInicialSlider.toFixed(1)}%">
+                        <span class="wf-rango-ext">180%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: ALERTAS -->
+            <div class="wf-seccion" data-seccion="alertas">
+                <div class="wf-tarjeta wf-alert-card">
+                    <div class="wf-fila">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-celdas" ${config.alertaCeldas ? 'checked' : ''}>
-                                <span class="wf-etiqueta-doble">
-                                    <span>División de piezas</span>
-                                    <span class="wf-subtexto">Amarillo % / Rojo % / 100%</span>
-                                </span>
+                                <span class="wf-slider"></span>
                             </label>
-                            <div class="wf-controles-der">
+                            <label class="wf-texto-click" for="wf-chk-celdas">
+                                <span>División de piezas</span>
+                                <span class="wf-subtexto">Amarillo % · Rojo % · 100%</span>
+                            </label>
+                        </div>
+                        <div class="wf-controles-der wf-ctrl-dim">
+                            <span class="wf-num-chip">
                                 <input type="number" id="wf-pct-amarillo" min="5" max="95" value="${config.porcentajeAmarillo}">
-                                <input type="color" id="wf-col-amarillo" value="${config.colorAmarillo}">
+                                <span class="wf-unidad">%</span>
+                            </span>
+                            <input type="color" id="wf-col-amarillo" value="${config.colorAmarillo}" title="Color umbral amarillo">
+                            <span class="wf-num-chip">
                                 <input type="number" id="wf-pct-rojo" min="10" max="100" value="${config.porcentajeRojo}">
-                                <input type="color" id="wf-col-rojo" value="${config.colorRojo}">
-                            </div>
-                        </div>
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
-                                <input type="checkbox" id="wf-chk-virus" ${config.alertaVirus ? 'checked' : ''}>
-                                <span>Color alerta de virus</span>
-                            </label>
-                            <input type="color" id="wf-col-virus" value="${config.colorVirus}">
-                        </div>
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
-                                <input type="checkbox" id="wf-chk-fusion" ${config.alertaFusion ? 'checked' : ''}>
-                                <span>Color alerta de fusión</span>
-                            </label>
-                            <input type="color" id="wf-col-fusion" value="${config.colorFusion}">
+                                <span class="wf-unidad">%</span>
+                            </span>
+                            <input type="color" id="wf-col-rojo" value="${config.colorRojo}" title="Color umbral rojo y 100%">
                         </div>
                     </div>
+                </div>
 
-                    <div class="wf-tarjeta">
+                <div class="wf-grid-2">
+                    <div class="wf-tarjeta wf-alert-card">
                         <div class="wf-fila">
-                            <label class="wf-grupo-check">
-                                <input type="checkbox" id="wf-chk-ping" ${config.alertaPing ? 'checked' : ''}>
-                                <span>Ping alto desde (ms)</span>
-                            </label>
-                            <div class="wf-controles-der">
-                                <input type="number" id="wf-num-ping" min="40" max="999" value="${config.umbralPing}">
-                                <input type="color" id="wf-col-ping" value="${config.colorPing}">
+                            <div class="wf-fila-izq">
+                                <label class="wf-switch">
+                                    <input type="checkbox" id="wf-chk-virus" ${config.alertaVirus ? 'checked' : ''}>
+                                    <span class="wf-slider"></span>
+                                </label>
+                                <label class="wf-texto-click" for="wf-chk-virus">
+                                    <span>Alerta de virus</span>
+                                </label>
                             </div>
+                            <input class="wf-ctrl-dim" type="color" id="wf-col-virus" value="${config.colorVirus}" title="Color alerta de virus">
                         </div>
+                    </div>
+                    <div class="wf-tarjeta wf-alert-card">
                         <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                            <div class="wf-fila-izq">
+                                <label class="wf-switch">
+                                    <input type="checkbox" id="wf-chk-fusion" ${config.alertaFusion ? 'checked' : ''}>
+                                    <span class="wf-slider"></span>
+                                </label>
+                                <label class="wf-texto-click" for="wf-chk-fusion">
+                                    <span>Alerta de fusión</span>
+                                </label>
+                            </div>
+                            <input class="wf-ctrl-dim" type="color" id="wf-col-fusion" value="${config.colorFusion}" title="Color alerta de fusión">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wf-tarjeta">
+                    <div class="wf-fila wf-alert-card">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
+                                <input type="checkbox" id="wf-chk-ping" ${config.alertaPing ? 'checked' : ''}>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-ping">
+                                <span>Ping alto desde</span>
+                            </label>
+                        </div>
+                        <div class="wf-controles-der wf-ctrl-dim">
+                            <span class="wf-num-chip">
+                                <input type="number" id="wf-num-ping" min="40" max="999" value="${config.umbralPing}">
+                                <span class="wf-unidad">ms</span>
+                            </span>
+                            <input type="color" id="wf-col-ping" value="${config.colorPing}" title="Color alerta de ping">
+                        </div>
+                    </div>
+                    <div class="wf-fila wf-alert-card">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-fps" ${config.alertaFps ? 'checked' : ''}>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-fps">
                                 <span>FPS bajos debajo de</span>
                             </label>
-                            <div class="wf-controles-der">
+                        </div>
+                        <div class="wf-controles-der wf-ctrl-dim">
+                            <span class="wf-num-chip">
                                 <input type="number" id="wf-num-fps" min="10" max="240" value="${config.umbralFps}">
-                                <input type="color" id="wf-col-fps" value="${config.colorFps}">
-                            </div>
+                                <span class="wf-unidad">fps</span>
+                            </span>
+                            <input type="color" id="wf-col-fps" value="${config.colorFps}" title="Color alerta de FPS">
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- PESTAÑA 3: ESTILO Y DATOS -->
-                <div class="wf-seccion" data-seccion="estilo">
-                    <div class="wf-tarjeta">
-                        <div class="wf-fila">
+            <!-- PESTAÑA 3: ESTILO Y DATOS -->
+            <div class="wf-seccion" data-seccion="estilo">
+                <div class="wf-tarjeta">
+                    <div class="wf-fila">
+                        <label class="wf-texto-click" for="wf-sel-tema">
                             <span>Diseño de la barra</span>
-                            <select id="wf-sel-tema">
-                                <option value="original">Original del juego</option>
-                                <option value="cristal">Cristal translúcido</option>
-                                <option value="minimalista">Minimalista (sin fondo)</option>
-                                <option value="neon">Borde neón fijo</option>
-                            </select>
-                        </div>
-                        <div class="wf-fila">
+                        </label>
+                        <select class="wf-select-auto" id="wf-sel-tema">
+                            <option value="original">Original del juego</option>
+                            <option value="cristal">Cristal translúcido</option>
+                            <option value="minimalista">Minimalista (sin fondo)</option>
+                            <option value="neon">Borde neón fijo</option>
+                        </select>
+                    </div>
+                    <div class="wf-fila">
+                        <label class="wf-texto-click" for="wf-col-tema">
                             <span>Color acento / datos extra</span>
-                            <input type="color" id="wf-col-tema" value="${config.colorTema}">
-                        </div>
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                        </label>
+                        <input type="color" id="wf-col-tema" value="${config.colorTema}" title="Color de acento y datos extra">
+                    </div>
+                    <div class="wf-fila">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-progreso" ${config.barraProgreso ? 'checked' : ''}>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-progreso">
                                 <span>Barra de llenado progresivo en fondo</span>
                             </label>
                         </div>
                     </div>
+                </div>
 
-                    <div class="wf-tarjeta">
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                <div class="wf-tarjeta">
+                    <div class="wf-fila">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-masa-pieza" ${config.mostrarMasaPieza ? 'checked' : ''}>
-                                <span>Masa promedio por pieza (Media)</span>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-masa-pieza">
+                                <span>Masa promedio por pieza</span>
                             </label>
                         </div>
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                        <span class="wf-tag-dato">Media</span>
+                    </div>
+                    <div class="wf-fila">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-max-masa" ${config.mostrarMaxMasa ? 'checked' : ''}>
-                                <span>Récord de masa en partida (Max)</span>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-max-masa">
+                                <span>Récord de masa en partida</span>
                             </label>
                         </div>
-                        <div class="wf-fila">
-                            <label class="wf-grupo-check">
+                        <span class="wf-tag-dato">Max</span>
+                    </div>
+                    <div class="wf-fila">
+                        <div class="wf-fila-izq">
+                            <label class="wf-switch">
                                 <input type="checkbox" id="wf-chk-tiempo" ${config.mostrarTiempo ? 'checked' : ''}>
-                                <span>Cronómetro de supervivencia (00:00)</span>
+                                <span class="wf-slider"></span>
+                            </label>
+                            <label class="wf-texto-click" for="wf-chk-tiempo">
+                                <span>Cronómetro de supervivencia</span>
                             </label>
                         </div>
+                        <span class="wf-tag-dato">00:00</span>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div class="wf-pie">
+            <div class="wf-autor-caja">
+                © 2026 <a id="wf-hud-credito-link" href="${URL_CANAL}" target="_blank" rel="noopener noreferrer">${AUTOR_OFICIAL}</a> • México
+            </div>
+            <div class="wf-botones">
+                <button type="button" class="wf-btn" id="wf-hud-restaurar">Restaurar</button>
+                <button type="button" class="wf-btn wf-btn-principal" id="wf-hud-listo">Listo [F6]</button>
             </div>
         </div>
     `;
     document.body.appendChild(panel);
 
-    // Pestañas laterales
+    // Pestañas superiores
     const tabs = panel.querySelectorAll('.wf-tab');
     const secciones = panel.querySelectorAll('.wf-seccion');
     tabs.forEach((tab) => {
@@ -1233,7 +1701,7 @@
 
     const cajaPreview = panel.querySelector('#wf-hud-preview');
     const botonesPrueba = panel.querySelectorAll('.wf-btn-mini[data-prueba]');
-    const btnFormaPreview = panel.querySelector('#wf-btn-forma-preview');
+    const botonesForma = panel.querySelectorAll('.wf-seg-forma[data-forma]');
     const enlaceCredito = panel.querySelector('#wf-hud-credito-link');
 
     selEfVirus.value = config.efectoVirus;
@@ -1241,6 +1709,21 @@
     selEfMaximo.value = config.efectoMaximo;
     selEfFusion.value = config.efectoFusion;
     selTema.value = config.temaBarra;
+
+    function actualizarRellenoSlider(valor) {
+        const pct = Math.max(0, Math.min(100, ((valor - 0.5) / 1.3) * 100));
+        rngIntensidad.style.setProperty('--wf-rng-pct', `${pct.toFixed(1)}%`);
+    }
+
+    function actualizarSegmentoForma() {
+        botonesForma.forEach((btn) => {
+            const esCuadro = btn.dataset.forma === 'cuadro';
+            btn.classList.toggle('wf-activa', esCuadro === previewEnCuadro);
+        });
+    }
+
+    actualizarRellenoSlider(config.intensidad);
+    actualizarSegmentoForma();
 
     const CLASES_TRANSITORIAS = [
         'wf-ef-virus',
@@ -1540,11 +2023,13 @@
 
     actualizarVistaPrevia('');
 
-    btnFormaPreview.addEventListener('click', () => {
-        previewEnCuadro = !previewEnCuadro;
-        btnFormaPreview.textContent = previewEnCuadro ? 'Vista: Cuadro' : 'Vista: Horizontal';
-        const btnActivo = panel.querySelector('.wf-btn-mini[data-prueba].wf-activo');
-        actualizarVistaPrevia(btnActivo ? btnActivo.dataset.prueba : '');
+    botonesForma.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            previewEnCuadro = btn.dataset.forma === 'cuadro';
+            actualizarSegmentoForma();
+            const btnActivo = panel.querySelector('.wf-btn-mini[data-prueba].wf-activo');
+            actualizarVistaPrevia(btnActivo ? btnActivo.dataset.prueba : '');
+        });
     });
 
     botonesPrueba.forEach((btn) => {
@@ -1590,7 +2075,7 @@
             verificarIntegridadAutoria();
             if (panelHudActual) {
                 previewEnCuadro = detectarSiEsVertical(panelHudActual);
-                btnFormaPreview.textContent = previewEnCuadro ? 'Vista: Cuadro' : 'Vista: Horizontal';
+                actualizarSegmentoForma();
                 const btnActivo = panel.querySelector('.wf-btn-mini[data-prueba].wf-activo');
                 actualizarVistaPrevia(btnActivo ? btnActivo.dataset.prueba : '');
             }
@@ -1611,6 +2096,7 @@
         config.efectoFusion = selEfFusion.value;
         config.intensidad = parseFloat(rngIntensidad.value);
         txtIntensidad.textContent = `${Math.round(config.intensidad * 100)}%`;
+        actualizarRellenoSlider(config.intensidad);
 
         config.alertaCeldas = chkCeldas.checked;
         config.porcentajeAmarillo = Math.max(5, Math.min(95, Number(pctAmarillo.value) || POR_DEFECTO.porcentajeAmarillo));
@@ -1725,7 +2211,7 @@
         const boton = document.createElement('button');
         boton.id = 'wf-hud-btn-abrir';
         boton.type = 'button';
-        boton.textContent = '⚡ Alertas HUD [F6]';
+        boton.innerHTML = `<span class="wf-btn-izq">${SVG_ICONO_HUD}<span>HUD Táctico</span></span><span class="wf-btn-keycap">F6</span>`;
         boton.addEventListener('click', (e) => {
             e.stopPropagation();
             alternarPanel();
@@ -2130,6 +2616,7 @@
 
         const candidatos = document.querySelectorAll('div');
         for (const el of candidatos) {
+            if (el.closest('#wf-hud-panel')) continue;
             const txt = el.textContent || '';
             if (txt.length > 20 && txt.length < 150 && /FPS:\s*\d+/i.test(txt) && /Cells:\s*\d+\s*\/\s*(\d+)/i.test(txt)) {
                 const tieneHijoIgual = Array.from(el.children).some((h) => /FPS:\s*\d+/i.test(h.textContent || ''));
